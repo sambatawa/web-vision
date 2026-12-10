@@ -1,0 +1,231 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+    html,
+    body,
+    #app {
+        width: 100%;
+        min-height: 100vh;
+        margin: 0;
+        padding: 0;
+        background-color: #f2f3f5;
+        color: #111827;
+        font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+    }
+
+    button,
+    select {
+        cursor: pointer;
+    }
+}
+
+/* Subtle custom scrollbar for logs list */
+.custom-scrollbar::-webkit-scrollbar {
+    width: 5px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+    background: #d8dce3;
+    border-radius: 9999px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+    background: #b8bfcc;
+}
+
+/* Subtle dark grid pattern for capture fallback preview */
+.vision-grid-bg {
+    background-color: #151821;
+    background-image:
+        radial-gradient(circle at 50% 35%, rgba(255, 90, 31, 0.14), transparent 55%),
+        linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+    background-size: 100% 100%, 28px 28px, 28px 28px;
+}
+
+/* Pure typography wordmark for IV (cerah hangat khas Sinar Meadow) */
+.iv-wordmark {
+    font-family: 'Outfit', 'Plus Jakarta Sans', system-ui, sans-serif;
+}
+
+/* Prevent duplicate dropdown arrow from @tailwindcss/forms / browser native select */
+select.no-native-arrow {
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    appearance: none;
+    background-image: none !important;
+}
+
+/* ============================================================
+   Subtle UI & Chart Motion System
+   ============================================================ */
+@keyframes ivFadeUp {
+    from {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes ivBarGrow {
+    from {
+        opacity: 0.35;
+        transform: scaleY(0.06);
+    }
+    to {
+        opacity: 1;
+        transform: scaleY(1);
+    }
+}
+
+@keyframes ivLineDraw {
+    from {
+        stroke-dashoffset: 1;
+    }
+    to {
+        stroke-dashoffset: 0;
+    }
+}
+
+@keyframes ivAreaFade {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+.iv-fade-up {
+    animation: ivFadeUp 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.iv-delay-1 {
+    animation-delay: 50ms;
+}
+
+.iv-delay-2 {
+    animation-delay: 100ms;
+}
+
+.iv-bar-grow {
+    transform-origin: bottom center;
+    animation: ivBarGrow 0.52s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.iv-line-draw {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    animation: ivLineDraw 0.72s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.iv-area-fade {
+    animation: ivAreaFade 0.6s ease-out 0.12s both;
+}
+
+/* Vue <Transition> presets */
+.iv-tab-enter-active,
+.iv-tab-leave-active {
+    transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.iv-tab-enter-from {
+    opacity: 0;
+    transform: translateY(4px);
+}
+
+.iv-tab-leave-to {
+    opacity: 0;
+    transform: translateY(-4px);
+}
+
+.iv-dropdown-enter-active,
+.iv-dropdown-leave-active {
+    transition: opacity 0.18s ease, transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.iv-dropdown-enter-from,
+.iv-dropdown-leave-to {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.97);
+}
+
+.iv-pop-enter-active,
+.iv-pop-leave-active {
+    transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.iv-pop-enter-from,
+.iv-pop-leave-to {
+    opacity: 0;
+    transform: translate(-50%, 4px) scale(0.96);
+}
+
+.iv-modal-enter-active,
+.iv-modal-leave-active {
+    transition: opacity 0.2s ease;
+}
+
+.iv-modal-enter-active .iv-modal-panel,
+.iv-modal-leave-active .iv-modal-panel {
+    transition: opacity 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.iv-modal-enter-from,
+.iv-modal-leave-to {
+    opacity: 0;
+}
+
+.iv-modal-enter-from .iv-modal-panel,
+.iv-modal-leave-to .iv-modal-panel {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+}
+
+.iv-list-move,
+.iv-list-enter-active,
+.iv-list-leave-active {
+    transition: all 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.iv-list-enter-from,
+.iv-list-leave-to {
+    opacity: 0;
+    transform: translateY(6px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .iv-fade-up,
+    .iv-bar-grow,
+    .iv-line-draw,
+    .iv-area-fade {
+        animation: none !important;
+        opacity: 1 !important;
+        transform: none !important;
+        stroke-dashoffset: 0 !important;
+    }
+
+    .iv-tab-enter-active,
+    .iv-tab-leave-active,
+    .iv-dropdown-enter-active,
+    .iv-dropdown-leave-active,
+    .iv-pop-enter-active,
+    .iv-pop-leave-active,
+    .iv-modal-enter-active,
+    .iv-modal-leave-active,
+    .iv-list-enter-active,
+    .iv-list-leave-active {
+        transition: none !important;
+    }
+}
