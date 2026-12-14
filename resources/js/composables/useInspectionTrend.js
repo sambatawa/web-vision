@@ -191,17 +191,18 @@ export function useInspectionTrend(props) {
         const buckets = new Map();
 
         if (granularity.value === 'daily') {
-            const endDay = new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate());
-            for (let i = 13; i >= 0; i--) {
-                const d = new Date(endDay);
-                d.setDate(endDay.getDate() - i);
+            const year = anchor.getFullYear();
+            const month = anchor.getMonth();
+            const daysInMonth = new Date(year, month + 1, 0).getDate();
+            for (let day = 1; day <= daysInMonth; day++) {
+                const d = new Date(year, month, day);
                 const key = dayKey(d);
                 buckets.set(
                     key,
                     createEmptyBucket(
                         key,
-                        `${d.getDate()} ${MONTH_SHORT_ID[d.getMonth()]}`,
-                        `${d.getDate()} ${MONTH_LONG_ID[d.getMonth()]} ${d.getFullYear()}`,
+                        String(day),
+                        `${day} ${MONTH_LONG_ID[month]} ${year}`,
                     ),
                 );
             }
@@ -391,9 +392,11 @@ export function useInspectionTrend(props) {
     });
 
     function shouldShowXLabel(idx, total) {
-        if (svgWidth.value >= 720 || total <= 7) return true;
+        if (total <= 12) return true;
+        if (svgWidth.value >= 720) return true;
         if (idx === 0 || idx === total - 1) return true;
-        return idx % 2 === 0;
+        if (svgWidth.value >= 520) return idx % 2 === 0;
+        return idx % 5 === 0;
     }
 
     function getHoverHitWidth(total) {

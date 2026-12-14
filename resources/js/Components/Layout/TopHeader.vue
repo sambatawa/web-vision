@@ -80,7 +80,7 @@ function handleNotificationClick(item) {
                 <input
                     v-model="searchQuery"
                     type="text"
-                    placeholder="Cari kardus, produk, atau fail..."
+                    placeholder="Cari kardus, stasiun, atau fail..."
                     class="w-56 rounded-full border border-[#E6E8EC] bg-[#FAFAFB] py-2.5 pl-10 pr-4 text-sm text-slate-800 placeholder:text-[#9CA3AF] outline-none transition focus:border-[#FF5A1F] focus:bg-white focus:ring-0 md:w-64 xl:w-72"
                 />
             </div>

@@ -27,7 +27,6 @@ return new class extends Migration
         if (! Schema::hasTable('inspection_cartons')) {
             Schema::create('inspection_cartons', function (Blueprint $table) {
                 $table->string('id', 32)->primary();
-                $table->string('product', 120);
                 $table->enum('status', ['FAIL'])->default('FAIL');
                 $table->unsignedInteger('inference_ms')->default(40);
                 $table->enum('station_1', ['PASS', 'FAIL'])->default('PASS');
@@ -69,10 +68,6 @@ return new class extends Migration
                 $table->string('defect_class', 100);
                 $table->enum('camera', ['CAM 1', 'CAM 2']);
                 $table->decimal('confidence', 4, 2);
-                $table->unsignedInteger('bbox_x')->default(20);
-                $table->unsignedInteger('bbox_y')->default(20);
-                $table->unsignedInteger('bbox_w')->default(50);
-                $table->unsignedInteger('bbox_h')->default(50);
 
                 $table->index('carton_id', 'idx_defects_carton_id');
                 $table->index('station_id', 'idx_defects_station_id');

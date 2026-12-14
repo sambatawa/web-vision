@@ -9,6 +9,7 @@ export function useHistory() {
         selectedId,
         cartonStats,
         filteredFailCartons,
+        isRefreshing,
         selectCapture,
         openJsonModal,
         reloadJsonData,
@@ -17,7 +18,12 @@ export function useHistory() {
     const { navigateTo } = useNavigation();
 
     const defectFilter = ref('ALL');
-    const detailCarton = ref(null);
+    const detailCartonId = ref(null);
+
+    const detailCarton = computed(() => {
+        if (!detailCartonId.value) return null;
+        return failCartonLogs.value.find((c) => c.id === detailCartonId.value) || null;
+    });
 
     const availableDefectClasses = computed(() => {
         const classes = new Set();
@@ -52,15 +58,15 @@ export function useHistory() {
     }
 
     function openCartonDetail(carton) {
-        detailCarton.value = carton;
+        detailCartonId.value = carton?.id || null;
     }
 
     function closeCartonDetail() {
-        detailCarton.value = null;
+        detailCartonId.value = null;
     }
 
     function inspectInDashboard(cartonId) {
-        detailCarton.value = null;
+        detailCartonId.value = null;
         selectCapture(cartonId);
         navigateTo('home');
     }
@@ -77,6 +83,7 @@ export function useHistory() {
         filterCounts,
         filteredHistory,
         dailyPassStats,
+        isRefreshing,
         summaryStats: cartonStats,
         setDefectFilter,
         openCartonDetail,

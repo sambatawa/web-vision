@@ -142,7 +142,6 @@ const {
       </div>
     </section>
 
-    <!-- Right Column: Notifikasi & Monitoring Storage Lokal Raspberry Pi (6 cols) -->
     <section
       class="flex min-h-0 flex-col gap-5 rounded-[26px] bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.03)] sm:p-6 lg:col-span-6"
     >
@@ -150,7 +149,7 @@ const {
         <div class="flex items-center justify-between">
           <div>
             <h2 class="text-xl font-semibold tracking-tight text-[#111827]">
-              Notifikasi & Penyimpanan Raspi
+              Notifikasi dan Penyimpanan Raspi
             </h2>
             <p class="mt-1 text-xs text-[#8C93A0]">
               Atur peringatan kardus FAIL dan notifikasi ruang penyimpanan lokal Raspberry Pi.
@@ -350,7 +349,7 @@ const {
                 <Volume2 :size="18" />
               </div>
               <div class="leading-tight">
-                <p class="text-sm font-semibold text-[#111827]">Banner & Suara Peringatan</p>
+                <p class="text-sm font-semibold text-[#111827]">Banner dan Suara Peringatan</p>
                 <p class="mt-0.5 text-xs text-[#8C93A0]">
                   Aktifkan sorotan peringatan untuk alert prioritas tinggi
                 </p>

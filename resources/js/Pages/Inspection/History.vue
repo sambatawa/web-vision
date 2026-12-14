@@ -16,6 +16,7 @@ const {
   detailCarton,
   filteredHistory,
   dailyPassStats,
+  isRefreshing,
   summaryStats,
   openCartonDetail,
   closeCartonDetail,
@@ -102,10 +103,11 @@ const {
         <div class="flex flex-wrap items-center gap-2.5">
           <button
             @click="reloadJsonData"
-            class="flex items-center gap-2 rounded-full bg-[#FF5A1F] px-5 py-2.5 text-xs font-semibold text-white shadow-[0_6px_16px_rgba(255,90,31,0.28)] transition hover:bg-[#EA4D14]"
+            :disabled="isRefreshing"
+            class="flex items-center gap-2 rounded-full bg-[#FF5A1F] px-5 py-2.5 text-xs font-semibold text-white shadow-[0_6px_16px_rgba(255,90,31,0.28)] transition hover:bg-[#EA4D14] disabled:opacity-80"
           >
-            <RefreshCw :size="14" />
-            <span>Load JSON</span>
+            <RefreshCw :size="14" :class="{ 'animate-spin': isRefreshing }" />
+            <span>Refresh</span>
           </button>
         </div>
       </div>
@@ -117,7 +119,6 @@ const {
             <tr class="border-b border-[#ECEEF2] bg-[#F5F6F8] text-[11px] font-semibold uppercase tracking-wider text-[#6B7280]">
               <th class="px-4 py-3.5 text-center w-12">No</th>
               <th class="px-4 py-3.5">ID Kardus</th>
-              <th class="px-4 py-3.5">Produk</th>
               <th class="px-4 py-3.5">Waktu Inspeksi</th>
               <th class="px-3 py-3.5 text-center">ST 1</th>
               <th class="px-3 py-3.5 text-center">ST 2</th>
@@ -146,10 +147,6 @@ const {
                     {{ carton.id }}
                   </span>
                 </div>
-              </td>
-
-              <td class="px-4 py-3.5 font-semibold text-[#111827]">
-                {{ carton.product }}
               </td>
 
               <td class="px-4 py-3.5 text-xs text-[#6B7280]">
@@ -208,7 +205,7 @@ const {
             </tr>
 
             <tr v-if="filteredHistory.length === 0">
-              <td colspan="11" class="px-4 py-12 text-center text-xs text-[#8C93A0]">
+              <td colspan="10" class="px-4 py-12 text-center text-xs text-[#8C93A0]">
                 Tidak ada data kardus FAIL yang cocok dengan filter atau pencarian.
               </td>
             </tr>

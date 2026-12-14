@@ -17,7 +17,6 @@ class InspectionCarton extends Model
 
     protected $fillable = [
         'id',
-        'product',
         'status',
         'inference_ms',
         'station_1',

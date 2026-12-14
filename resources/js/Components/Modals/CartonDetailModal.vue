@@ -30,10 +30,10 @@ function pickDefaultStation(carton) {
 }
 
 watch(
-    () => props.carton,
-    (next) => {
-        if (next) {
-            selectedStationNo.value = pickDefaultStation(next);
+    () => props.carton?.id,
+    (nextId, prevId) => {
+        if (nextId && nextId !== prevId) {
+            selectedStationNo.value = pickDefaultStation(props.carton);
             brokenCam1.value = false;
             brokenCam2.value = false;
         }
@@ -81,11 +81,6 @@ const activeStation = computed(() => {
                             <h3 class="text-lg font-bold text-[#111827]">
                                 Detail Kardus {{ carton.id }}
                             </h3>
-                            <span
-                                class="rounded-full bg-[#F5F6F8] px-2.5 py-0.5 text-xs font-medium text-slate-700"
-                            >
-                                {{ carton.product }}
-                            </span>
                         </div>
                         <p class="mt-0.5 text-xs text-[#8C93A0]">
                             Diinspeksi pada {{ carton.date_label }} pukul {{ carton.timestamp }}

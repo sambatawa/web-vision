@@ -34,7 +34,9 @@ class InspectionApiController extends Controller
 
     public function index(): JsonResponse
     {
-        return response()->json($this->inspectionService->getInspectionState());
+        return response()
+            ->json($this->inspectionService->getInspectionState())
+            ->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
     }
 
     public function simulate(Request $request): JsonResponse

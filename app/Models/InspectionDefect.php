@@ -18,20 +18,12 @@ class InspectionDefect extends Model
         'defect_class',
         'camera',
         'confidence',
-        'bbox_x',
-        'bbox_y',
-        'bbox_w',
-        'bbox_h',
     ];
 
     protected $casts = [
         'station_id' => 'integer',
         'station_no' => 'integer',
         'confidence' => 'float',
-        'bbox_x' => 'integer',
-        'bbox_y' => 'integer',
-        'bbox_w' => 'integer',
-        'bbox_h' => 'integer',
     ];
 
     public function carton(): BelongsTo

@@ -4,7 +4,6 @@ import {
   RefreshCw,
   Maximize2,
   ArrowUpRight,
-  AlertTriangle,
   FolderOpen,
   Camera,
   CameraOff
@@ -15,6 +14,7 @@ import InspectionChartCard from '@/Components/Dashboard/InspectionChartCard.vue'
 
 const {
   activeCapture,
+  latestStations,
   activeStation,
   selectedStationNo,
   cartonStats,
@@ -22,6 +22,7 @@ const {
   dbConnected,
   dbError,
   isLoading,
+  isRefreshing,
   brokenCam1,
   brokenCam2,
   zoomedView,
@@ -66,16 +67,20 @@ const {
             </span>
           </div>
           <p class="mt-1 text-xs text-[#8C93A0]">
-            Menampilkan tangkapan kamera untuk kardus {{ activeCapture.id }} pada {{ activeStation.station_name }}.
+            Menampilkan tangkapan kamera terbaru untuk {{ activeStation.station_name }}
+            <span v-if="activeStation.carton_id && activeStation.carton_id !== '-'">
+              (kardus {{ activeStation.carton_id }})
+            </span>.
           </p>
         </div>
 
         <div class="flex items-center gap-2.5">
           <button
             @click="reloadJsonData"
-            class="flex items-center gap-2 rounded-full bg-[#FF5A1F] px-5 py-2.5 text-xs font-semibold text-white shadow-[0_6px_16px_rgba(255,90,31,0.28)] transition hover:bg-[#EA4D14]"
+            :disabled="isRefreshing"
+            class="flex items-center gap-2 rounded-full bg-[#FF5A1F] px-5 py-2.5 text-xs font-semibold text-white shadow-[0_6px_16px_rgba(255,90,31,0.28)] transition hover:bg-[#EA4D14] disabled:opacity-80"
           >
-            <RefreshCw :size="14" />
+            <RefreshCw :size="14" :class="{ 'animate-spin': isRefreshing }" />
             <span>Refresh</span>
           </button>
         </div>
@@ -251,14 +256,14 @@ const {
             </div>
             <div class="flex items-center gap-2 text-xs text-slate-500">
               <span>YOLOv8s-seg (NCNN)</span>
-              <span class="font-semibold text-[#111827]">{{ activeCapture.inference_ms }} ms</span>
+              <span class="font-semibold text-[#111827]">{{ activeStation.inference_ms ?? activeCapture.inference_ms }} ms</span>
             </div>
           </div>
 
           <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
             <button
-              v-for="station in activeCapture.stations"
-              :key="station.id"
+              v-for="station in latestStations"
+              :key="station.station_no"
               @click="selectStation(station.station_no)"
               :class="[
                 'flex flex-col justify-between rounded-[14px] px-3.5 py-2.5 text-left transition',
@@ -309,10 +314,11 @@ const {
       </p>
       <button
         @click="reloadJsonData"
-        class="mt-1 flex items-center gap-2 rounded-full bg-[#FF5A1F] px-5 py-2.5 text-xs font-semibold text-white shadow-[0_6px_16px_rgba(255,90,31,0.28)] transition hover:bg-[#EA4D14]"
+        :disabled="isRefreshing"
+        class="mt-1 flex items-center gap-2 rounded-full bg-[#FF5A1F] px-5 py-2.5 text-xs font-semibold text-white shadow-[0_6px_16px_rgba(255,90,31,0.28)] transition hover:bg-[#EA4D14] disabled:opacity-80"
       >
-        <RefreshCw :size="14" />
-        <span>Load JSON</span>
+        <RefreshCw :size="14" :class="{ 'animate-spin': isRefreshing }" />
+        <span>Refresh</span>
       </button>
     </section>
 
@@ -328,7 +334,7 @@ const {
           <div>
             <h2 class="text-xl font-semibold tracking-tight text-[#111827]">Kardus FAIL</h2>
             <p class="mt-0.5 text-xs text-[#8C93A0]">
-              {{ activeCapture?.date_label || 'December 7, 2026' }}
+              {{ activeCapture?.date_label || '-' }}
             </p>
           </div>
           <button
@@ -351,44 +357,55 @@ const {
           </div>
         </div>
 
-        <div class="custom-scrollbar mt-3 flex-1 space-y-2.5 overflow-y-auto p-0.5 pr-1">
-          <button
-            v-for="carton in filteredFailCartons"
-            :key="carton.id"
-            @click="handleSelectCapture(carton.id)"
-            class="flex w-full items-center gap-3.5 rounded-[18px] bg-[#F5F6F8] p-3 text-left transition hover:bg-[#FFF3EE] hover:ring-1 hover:ring-[#FF5A1F]/40"
-          >
-            <div
-              class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-[#FF5A1F] shadow-2xs"
-            >
-              <AlertTriangle :size="18" />
-            </div>
-            <div class="min-w-0 flex-1">
-              <div class="flex items-center justify-between gap-2">
-                <p class="truncate text-sm font-semibold text-[#111827]">
-                  {{ carton.id }}
-                </p>
-                <span
-                  class="shrink-0 rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-[#FF5A1F]"
-                >
-                  {{ carton.defects.length }} FAIL
-                </span>
-              </div>
-              <p class="mt-0.5 truncate text-xs text-slate-600">
-                {{ carton.defects.map((d) => `ST${d.station_no}: ${d.defect_class}`).join(', ') }}
-              </p>
-              <p class="mt-0.5 truncate text-[11px] text-[#8C93A0]">
-                {{ carton.timestamp }}
-              </p>
-            </div>
-          </button>
+        <div class="custom-scrollbar mt-3 flex-1 overflow-auto rounded-[18px] border border-[#ECEEF2]">
+          <table class="w-full border-collapse text-left">
+            <thead class="sticky top-0 z-10 bg-[#F5F6F8]">
+              <tr class="border-b border-[#ECEEF2] text-[10px] font-semibold uppercase tracking-wider text-[#6B7280]">
+                <th class="px-3 py-2.5">ID Kardus</th>
+                <th class="px-2 py-2.5 text-center">Temuan</th>
+                <th class="px-3 py-2.5 text-right">Waktu</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[#ECEEF2] bg-white">
+              <tr
+                v-for="carton in filteredFailCartons"
+                :key="carton.id"
+                @click="handleSelectCapture(carton.id)"
+                :class="[
+                  'cursor-pointer transition-colors hover:bg-[#FFF3EE]',
+                  activeCapture?.id === carton.id ? 'bg-[#FFF7F4]' : ''
+                ]"
+              >
+                <td class="max-w-[165px] px-3 py-2.5">
+                  <p class="truncate font-mono text-xs font-bold text-[#111827]">
+                    {{ carton.id }}
+                  </p>
+                  <p
+                    class="mt-0.5 truncate text-[11px] text-[#6B7280]"
+                    :title="carton.defects.map((d) => `ST${d.station_no}: ${d.defect_class}`).join(', ')"
+                  >
+                    {{ carton.defects.map((d) => `ST${d.station_no}: ${d.defect_class}`).join(', ') }}
+                  </p>
+                </td>
+                <td class="whitespace-nowrap px-2 py-2.5 text-center align-middle">
+                  <span
+                    class="inline-flex rounded-full bg-[#FFF0EA] px-2 py-0.5 text-[10px] font-semibold text-[#FF5A1F]"
+                  >
+                    {{ carton.defects.length }} FAIL
+                  </span>
+                </td>
+                <td class="whitespace-nowrap px-3 py-2.5 text-right align-middle font-mono text-[11px] text-[#8C93A0]">
+                  {{ carton.timestamp }}
+                </td>
+              </tr>
 
-          <div
-            v-if="filteredFailCartons.length === 0"
-            class="flex h-24 flex-col items-center justify-center rounded-[18px] bg-[#F5F6F8] p-4 text-center text-xs text-[#8C93A0]"
-          >
-            Tidak ada kardus FAIL yang cocok.
-          </div>
+              <tr v-if="filteredFailCartons.length === 0">
+                <td colspan="3" class="px-3 py-8 text-center text-xs text-[#8C93A0]">
+                  Tidak ada kardus FAIL yang cocok.
+                </td>
+              </tr>
+            </tbody>
+          </table>
         </div>
       </div>
     </aside>

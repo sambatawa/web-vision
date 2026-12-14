@@ -7,6 +7,7 @@ function getCsrfToken() {
 
 async function request(path, options = {}) {
     const res = await fetch(`${API_BASE}${path}`, {
+        cache: 'no-store',
         headers: {
             Accept: 'application/json',
             'Content-Type': 'application/json',

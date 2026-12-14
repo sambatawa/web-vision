@@ -12,7 +12,7 @@ const { activeNav, navItems, navigateTo, handleLogout } = useNavigation();
         <button
             type="button"
             @click="navigateTo('home')"
-            aria-label="Inspection Vision — Sinar Meadow"
+            aria-label="Inspection Vision - Sinar Meadow"
             class="group relative flex select-none flex-col items-center justify-center rounded-2xl px-2 py-1 transition-transform duration-200 hover:scale-105 active:scale-95"
         >
             <span
@@ -35,8 +35,7 @@ const { activeNav, navItems, navigateTo, handleLogout } = useNavigation();
                 <span
                     class="hidden h-2 w-2 -translate-y-1/2 rotate-45 bg-[#18181B] ring-1 ring-white/10 lg:absolute lg:-left-1 lg:top-1/2 lg:block"
                 />
-                <span class="relative flex items-center gap-1.5">
-                    <span class="h-1.5 w-1.5 rounded-full bg-[#FBBF24]" />
+                <span class="relative flex items-center">
                     Inspection Vision
                 </span>
             </span>
@@ -69,15 +68,7 @@ const { activeNav, navItems, navigateTo, handleLogout } = useNavigation();
                     <span
                         class="hidden h-2 w-2 -translate-y-1/2 rotate-45 bg-[#18181B] lg:absolute lg:-left-1 lg:top-1/2 lg:block"
                     />
-                    <span class="relative flex items-center gap-2">
-                        <span
-                            :class="[
-                                'h-1.5 w-1.5 rounded-full transition-colors',
-                                activeNav === item.id
-                                    ? 'bg-[#FF5A1F]'
-                                    : 'bg-white/40 group-hover:bg-[#FF5A1F]',
-                            ]"
-                        />
+                    <span class="relative flex items-center">
                         {{ item.label }}
                     </span>
                 </span>
@@ -103,8 +94,7 @@ const { activeNav, navItems, navigateTo, handleLogout } = useNavigation();
                     <span
                         class="hidden h-2 w-2 -translate-y-1/2 rotate-45 bg-[#18181B] lg:absolute lg:-left-1 lg:top-1/2 lg:block"
                     />
-                    <span class="relative flex items-center gap-2">
-                        <span class="h-1.5 w-1.5 rounded-full bg-[#FF7847]" />
+                    <span class="relative flex items-center">
                         Logout
                     </span>
                 </span>

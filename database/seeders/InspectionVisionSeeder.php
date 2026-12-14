@@ -55,7 +55,6 @@ class InspectionVisionSeeder extends Seeder
             $seedCartons = [
                 [
                     'id' => 'KRD-20261207-001',
-                    'product' => 'Gold Bullion BOS',
                     'inference_ms' => 42,
                     'station_1' => 'FAIL', 'station_2' => 'FAIL', 'station_3' => 'PASS', 'station_4' => 'PASS',
                     'inspected_at' => '2026-12-07 14:56:14',
@@ -66,7 +65,6 @@ class InspectionVisionSeeder extends Seeder
                 ],
                 [
                     'id' => 'KRD-20261207-002',
-                    'product' => 'Gold Bullion Bread-O',
                     'inference_ms' => 39,
                     'station_1' => 'FAIL', 'station_2' => 'PASS', 'station_3' => 'PASS', 'station_4' => 'PASS',
                     'inspected_at' => '2026-12-07 14:54:40',
@@ -76,7 +74,6 @@ class InspectionVisionSeeder extends Seeder
                 ],
                 [
                     'id' => 'KRD-20261207-003',
-                    'product' => "Mother's Choice",
                     'inference_ms' => 44,
                     'station_1' => 'PASS', 'station_2' => 'FAIL', 'station_3' => 'FAIL', 'station_4' => 'PASS',
                     'inspected_at' => '2026-12-07 14:49:05',
@@ -87,7 +84,6 @@ class InspectionVisionSeeder extends Seeder
                 ],
                 [
                     'id' => 'KRD-20261207-004',
-                    'product' => 'Gold Bullion Frymasta',
                     'inference_ms' => 41,
                     'station_1' => 'PASS', 'station_2' => 'PASS', 'station_3' => 'PASS', 'station_4' => 'FAIL',
                     'inspected_at' => '2026-12-07 14:43:22',
@@ -97,7 +93,6 @@ class InspectionVisionSeeder extends Seeder
                 ],
                 [
                     'id' => 'KRD-20261207-005',
-                    'product' => 'Gold Bullion Grand',
                     'inference_ms' => 38,
                     'station_1' => 'PASS', 'station_2' => 'FAIL', 'station_3' => 'PASS', 'station_4' => 'PASS',
                     'inspected_at' => '2026-12-07 14:35:18',
@@ -111,7 +106,6 @@ class InspectionVisionSeeder extends Seeder
                 $num = str_pad((string) ($idx + 1), 3, '0', STR_PAD_LEFT);
                 $carton = InspectionCarton::query()->create([
                     'id' => $item['id'],
-                    'product' => $item['product'],
                     'status' => 'FAIL',
                     'inference_ms' => $item['inference_ms'],
                     'station_1' => $item['station_1'],

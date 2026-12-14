@@ -2,11 +2,11 @@ import { ref, computed } from 'vue';
 import { usePage } from '@inertiajs/vue3';
 import {
     fetchInspectionState,
-    submitCartonInspection,
     saveInspectionSettings,
 } from '../services/inspectionApi';
 
-// Shared reactive state — seluruh data dimuat langsung dari Laravel + MySQL
+const REALTIME_POLL_MS = 2000;
+
 const passCartonCount = ref(0);
 const dailyPassStats = ref([]);
 const failCartonLogs = ref([]);
@@ -14,12 +14,11 @@ const selectedId = ref(null);
 const searchQuery = ref('');
 const lastScanNotice = ref('');
 
-// Connection & loading state
 const isLoading = ref(false);
+const isRefreshing = ref(false);
 const dbConnected = ref(false);
 const dbError = ref('');
 
-// Pengaturan Umum (Profil Operator, Notifikasi & Storage Lokal Raspi)
 const operatorName = ref('Inas Samara');
 const operatorRole = ref('Carton Vision Line');
 const activeShift = ref('Shift 1 (07:00 - 15:00)');
@@ -30,72 +29,237 @@ const storageWarnThreshold = ref(85);
 const storageTotalGb = ref(32);
 const storageUsedGb = ref(28.4);
 
-// Shared JSON payload modal state
 const showJsonModal = ref(false);
 const jsonModalRecord = ref(null);
 
 let initialized = false;
 let noticeTimer = null;
+let realtimeStarted = false;
+let pollTimer = null;
+let fetchInFlight = false;
 
 function setScanNotice(message) {
     lastScanNotice.value = message;
     if (noticeTimer) clearTimeout(noticeTimer);
     noticeTimer = setTimeout(() => {
         lastScanNotice.value = '';
-    }, 3500);
+    }, 3000);
 }
 
-function applyStatePayload(data) {
+function mergeFailCartons(currentList, incomingList) {
+    if (!Array.isArray(incomingList)) return currentList;
+    if (currentList.length === 0 && incomingList.length === 0) return currentList;
+
+    const existingMap = new Map();
+    for (const item of currentList) {
+        if (item?.id) {
+            existingMap.set(item.id, { ref: item, raw: JSON.stringify(item) });
+        }
+    }
+
+    let changed = currentList.length !== incomingList.length;
+    const nextList = incomingList.map((incoming, idx) => {
+        const incomingRaw = JSON.stringify(incoming);
+        const prev = existingMap.get(incoming?.id);
+        if (prev && prev.raw === incomingRaw) {
+            if (currentList[idx]?.id !== incoming.id) {
+                changed = true;
+            }
+            return prev.ref;
+        }
+        changed = true;
+        return incoming;
+    });
+
+    return changed ? nextList : currentList;
+}
+
+function applyStatePayload(data, options = {}) {
     if (!data) return;
 
-    passCartonCount.value = Number(data.passCartonCount ?? 0);
-    dailyPassStats.value = Array.isArray(data.dailyPassStats) ? data.dailyPassStats : [];
-    failCartonLogs.value = Array.isArray(data.failCartons) ? data.failCartons : [];
+    const { syncSettings = true, followLatest = false } = options;
+
+    const nextPassCount = Number(data.passCartonCount ?? 0);
+    const prevPassCount = passCartonCount.value;
+    if (passCartonCount.value !== nextPassCount) {
+        passCartonCount.value = nextPassCount;
+    }
+
+    const incomingDaily = Array.isArray(data.dailyPassStats) ? data.dailyPassStats : [];
+    if (JSON.stringify(dailyPassStats.value) !== JSON.stringify(incomingDaily)) {
+        dailyPassStats.value = incomingDaily;
+    }
+
+    const prevFirstId = failCartonLogs.value[0]?.id || null;
+    const hadItemsBefore = failCartonLogs.value.length > 0 || prevPassCount > 0;
+    const incomingCartons = Array.isArray(data.failCartons) ? data.failCartons : [];
+    const mergedCartons = mergeFailCartons(failCartonLogs.value, incomingCartons);
+
+    if (mergedCartons !== failCartonLogs.value) {
+        failCartonLogs.value = mergedCartons;
+    }
+
+    const nextFirstId = failCartonLogs.value[0]?.id || null;
+    const hasNewTopCarton =
+        followLatest && hadItemsBefore && nextFirstId && nextFirstId !== prevFirstId;
 
     if (
         !selectedId.value ||
         !failCartonLogs.value.some((item) => item.id === selectedId.value)
     ) {
-        selectedId.value = failCartonLogs.value[0]?.id || null;
+        selectedId.value = nextFirstId;
+    } else if (hasNewTopCarton && selectedId.value === prevFirstId) {
+        selectedId.value = nextFirstId;
     }
 
-    if (data.settings) {
-        operatorName.value = data.settings.operatorName ?? operatorName.value;
-        operatorRole.value = data.settings.operatorRole ?? operatorRole.value;
-        activeShift.value = data.settings.activeShift ?? activeShift.value;
-        notifyOnFail.value = Boolean(data.settings.notifyOnFail);
-        notifySound.value = Boolean(data.settings.notifySound);
-        notifyStorageLow.value = Boolean(data.settings.notifyStorageLow);
-        storageWarnThreshold.value = Number(
-            data.settings.storageWarnThreshold ?? storageWarnThreshold.value,
+    if (hasNewTopCarton) {
+        setScanNotice(`Kardus FAIL baru: ${nextFirstId}`);
+    }
+
+    if (jsonModalRecord.value?.id) {
+        const updatedModalRecord = failCartonLogs.value.find(
+            (item) => item.id === jsonModalRecord.value.id,
         );
-        storageTotalGb.value = Number(data.settings.storageTotalGb ?? storageTotalGb.value);
-        storageUsedGb.value = Number(data.settings.storageUsedGb ?? storageUsedGb.value);
+        if (updatedModalRecord && updatedModalRecord !== jsonModalRecord.value) {
+            jsonModalRecord.value = updatedModalRecord;
+        }
+    }
+
+    if (syncSettings && data.settings) {
+        const s = data.settings;
+        if (s.operatorName !== undefined && operatorName.value !== s.operatorName) {
+            operatorName.value = s.operatorName;
+        }
+        if (s.operatorRole !== undefined && operatorRole.value !== s.operatorRole) {
+            operatorRole.value = s.operatorRole;
+        }
+        if (s.activeShift !== undefined && activeShift.value !== s.activeShift) {
+            activeShift.value = s.activeShift;
+        }
+        if (notifyOnFail.value !== Boolean(s.notifyOnFail)) {
+            notifyOnFail.value = Boolean(s.notifyOnFail);
+        }
+        if (notifySound.value !== Boolean(s.notifySound)) {
+            notifySound.value = Boolean(s.notifySound);
+        }
+        if (notifyStorageLow.value !== Boolean(s.notifyStorageLow)) {
+            notifyStorageLow.value = Boolean(s.notifyStorageLow);
+        }
+        const nextWarn = Number(s.storageWarnThreshold ?? storageWarnThreshold.value);
+        if (storageWarnThreshold.value !== nextWarn) {
+            storageWarnThreshold.value = nextWarn;
+        }
+        const nextTotal = Number(s.storageTotalGb ?? storageTotalGb.value);
+        if (storageTotalGb.value !== nextTotal) {
+            storageTotalGb.value = nextTotal;
+        }
+        const nextUsed = Number(s.storageUsedGb ?? storageUsedGb.value);
+        if (storageUsedGb.value !== nextUsed) {
+            storageUsedGb.value = nextUsed;
+        }
     }
 
     dbConnected.value = true;
     dbError.value = '';
 }
 
-async function loadFromDatabase() {
-    isLoading.value = true;
-    dbError.value = '';
+async function loadFromDatabase(options = {}) {
+    const {
+        silent = false,
+        manual = false,
+        syncSettings = !silent,
+        followLatest = silent || manual,
+    } = options;
+
+    if (fetchInFlight) return null;
+    fetchInFlight = true;
+
+    const showInitialLoader = !silent && failCartonLogs.value.length === 0 && !dbConnected.value;
+    if (showInitialLoader) {
+        isLoading.value = true;
+    }
+    if (manual) {
+        isRefreshing.value = true;
+    }
+
+    const startedAt = Date.now();
+
     try {
         const data = await fetchInspectionState();
-        applyStatePayload(data);
+        applyStatePayload(data, { syncSettings, followLatest });
+        if (manual) {
+            setScanNotice('Data terbaru berhasil disinkronkan');
+        }
+        return data;
     } catch (err) {
         dbConnected.value = false;
         dbError.value = err.message || 'Gagal memuat data dari server';
+        if (manual) {
+            setScanNotice(`Gagal memuat: ${dbError.value}`);
+        }
+        return null;
     } finally {
-        isLoading.value = false;
+        fetchInFlight = false;
+        if (showInitialLoader) {
+            isLoading.value = false;
+        }
+        if (manual) {
+            const elapsed = Date.now() - startedAt;
+            const remaining = Math.max(0, 240 - elapsed);
+            setTimeout(() => {
+                isRefreshing.value = false;
+            }, remaining);
+        }
     }
+}
+
+function scheduleNextPoll() {
+    if (typeof window === 'undefined') return;
+    if (pollTimer) clearTimeout(pollTimer);
+    pollTimer = setTimeout(async () => {
+        if (typeof document === 'undefined' || !document.hidden) {
+            await loadFromDatabase({
+                silent: true,
+                manual: false,
+                syncSettings: false,
+                followLatest: true,
+            });
+        }
+        scheduleNextPoll();
+    }, REALTIME_POLL_MS);
+}
+
+function startRealtimeSync() {
+    if (realtimeStarted || typeof window === 'undefined') return;
+    realtimeStarted = true;
+
+    scheduleNextPoll();
+
+    const handleVisibilityOrFocus = () => {
+        if (typeof document !== 'undefined' && document.hidden) return;
+        loadFromDatabase({
+            silent: true,
+            manual: false,
+            syncSettings: false,
+            followLatest: true,
+        });
+        scheduleNextPoll();
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+    window.addEventListener('focus', handleVisibilityOrFocus);
 }
 
 export function hydrateInspectionState(initialData) {
     if (initialData) {
+        const firstHydrate = !initialized;
         initialized = true;
-        applyStatePayload(initialData);
+        applyStatePayload(initialData, {
+            syncSettings: firstHydrate,
+            followLatest: false,
+        });
     }
+    startRealtimeSync();
 }
 
 export function useInspectionData(initialData = null) {
@@ -110,11 +274,13 @@ export function useInspectionData(initialData = null) {
 
     if (pageInitial && !initialized) {
         initialized = true;
-        applyStatePayload(pageInitial);
+        applyStatePayload(pageInitial, { syncSettings: true, followLatest: false });
     } else if (!initialized) {
         initialized = true;
-        loadFromDatabase();
+        loadFromDatabase({ silent: false, syncSettings: true, followLatest: false });
     }
+
+    startRealtimeSync();
 
     const activeCapture = computed(() => {
         return (
@@ -178,7 +344,7 @@ export function useInspectionData(initialData = null) {
                     type: 'fail',
                     severity: 'warning',
                     title: `Kardus FAIL: ${carton.id}`,
-                    detail: `${carton.product} • ${carton.defects.length} temuan (${carton.timestamp})`,
+                    detail: `${carton.defects.length} temuan (${carton.timestamp})`,
                     cartonId: carton.id,
                     targetNav: 'home',
                 });
@@ -208,7 +374,6 @@ export function useInspectionData(initialData = null) {
         return failCartonLogs.value.filter(
             (item) =>
                 item.id.toLowerCase().includes(q) ||
-                item.product.toLowerCase().includes(q) ||
                 (item.stations || []).some(
                     (st) =>
                         st.station_name.toLowerCase().includes(q) ||
@@ -233,36 +398,12 @@ export function useInspectionData(initialData = null) {
     }
 
     async function reloadJsonData() {
-        try {
-            const result = await submitCartonInspection();
-            dbConnected.value = true;
-            dbError.value = '';
-
-            if (result.status === 'PASS') {
-                passCartonCount.value = Number(result.passCartonCount);
-                if (Array.isArray(result.dailyPassStats)) {
-                    dailyPassStats.value = result.dailyPassStats;
-                }
-                setScanNotice(
-                    `Kardus PASS (${result.product}) — total ${passCartonCount.value} kardus PASS`,
-                );
-                return result;
-            }
-
-            if (result.carton) {
-                failCartonLogs.value.unshift(result.carton);
-                selectCapture(result.carton.id);
-                setScanNotice(
-                    `Kardus FAIL ${result.carton.id} ditambahkan (${result.carton.defects.length} temuan FAIL)`,
-                );
-            }
-            return result;
-        } catch (err) {
-            dbConnected.value = false;
-            dbError.value = err.message || 'Gagal menyimpan data';
-            setScanNotice(`Error: ${dbError.value}`);
-            throw err;
-        }
+        return loadFromDatabase({
+            silent: true,
+            manual: true,
+            syncSettings: false,
+            followLatest: true,
+        });
     }
 
     async function persistSettings() {
@@ -287,6 +428,7 @@ export function useInspectionData(initialData = null) {
         searchQuery,
         lastScanNotice,
         isLoading,
+        isRefreshing,
         dbConnected,
         dbError,
         activeCapture,
