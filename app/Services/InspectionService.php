@@ -7,6 +7,7 @@ use App\Models\InspectionCounter;
 use App\Models\InspectionDailyStat;
 use App\Models\InspectionDefect;
 use App\Models\InspectionSetting;
+use App\Models\InspectionSettingLog;
 use App\Models\InspectionStation;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -101,6 +102,7 @@ class InspectionService
             'dailyPassStats' => $dailyStats,
             'failCartons' => $failCartons,
             'settings' => $settings,
+            'settingLogs' => $this->getSettingLogs(),
         ];
     }
 
@@ -208,7 +210,6 @@ class InspectionService
 
             $stationIdByNo = [];
 
-            // Station 1 & 2: 1 kamera (CAM 1); Station 3 & 4: 2 kamera (CAM 1 & CAM 2)
             for ($stNo = 1; $stNo <= 4; $stNo++) {
                 $custom = $customStations->first(fn ($s) => (int) ($s['station_no'] ?? 0) === $stNo);
                 $isDualCam = $stNo >= 3;
@@ -280,22 +281,141 @@ class InspectionService
         });
     }
 
-    public function updateSettings(array $data): void
+    public function updateSettings(array $data, ?string $authUserName = null): array
     {
-        InspectionSetting::query()->updateOrCreate(
-            ['id' => 1],
-            [
-                'operator_name' => $data['operatorName'] ?? 'Inas Samara',
-                'operator_role' => $data['operatorRole'] ?? 'Carton Vision Line',
-                'active_shift' => $data['activeShift'] ?? 'Shift 1 (07:00 - 15:00)',
-                'notify_on_fail' => (bool) ($data['notifyOnFail'] ?? true),
-                'notify_sound' => (bool) ($data['notifySound'] ?? true),
-                'notify_storage_low' => (bool) ($data['notifyStorageLow'] ?? true),
-                'storage_warn_threshold' => (int) ($data['storageWarnThreshold'] ?? 85),
-                'storage_total_gb' => (float) ($data['storageTotalGb'] ?? 32.0),
-                'storage_used_gb' => (float) ($data['storageUsedGb'] ?? 28.4),
-            ]
-        );
+        $previous = InspectionSetting::query()->find(1);
+
+        $nextValues = [
+            'operator_name' => $data['operatorName'] ?? 'Inas Samara',
+            'operator_role' => $data['operatorRole'] ?? 'Carton Vision Line',
+            'active_shift' => $data['activeShift'] ?? 'Shift 1 (07:00 - 15:00)',
+            'notify_on_fail' => (bool) ($data['notifyOnFail'] ?? true),
+            'notify_sound' => (bool) ($data['notifySound'] ?? true),
+            'notify_storage_low' => (bool) ($data['notifyStorageLow'] ?? true),
+            'storage_warn_threshold' => (int) ($data['storageWarnThreshold'] ?? 85),
+            'storage_total_gb' => round((float) ($data['storageTotalGb'] ?? 32.0), 2),
+            'storage_used_gb' => round((float) ($data['storageUsedGb'] ?? 28.4), 2),
+        ];
+
+        $changes = [];
+        $hasNotifChange = false;
+        $hasStorageChange = false;
+
+        if ($previous) {
+            if ((bool) $previous->notify_storage_low !== $nextValues['notify_storage_low']) {
+                $hasNotifChange = true;
+                $changes[] = [
+                    'field' => 'notify_storage_low',
+                    'label' => 'Notifikasi Storage Lokal Raspi Habis',
+                    'before' => (bool) $previous->notify_storage_low ? 'Aktif' : 'Nonaktif',
+                    'after' => $nextValues['notify_storage_low'] ? 'Aktif' : 'Nonaktif',
+                ];
+            }
+
+            if ((bool) $previous->notify_on_fail !== $nextValues['notify_on_fail']) {
+                $hasNotifChange = true;
+                $changes[] = [
+                    'field' => 'notify_on_fail',
+                    'label' => 'Notifikasi Kardus FAIL Baru',
+                    'before' => (bool) $previous->notify_on_fail ? 'Aktif' : 'Nonaktif',
+                    'after' => $nextValues['notify_on_fail'] ? 'Aktif' : 'Nonaktif',
+                ];
+            }
+
+            if ((bool) $previous->notify_sound !== $nextValues['notify_sound']) {
+                $hasNotifChange = true;
+                $changes[] = [
+                    'field' => 'notify_sound',
+                    'label' => 'Banner dan Suara Peringatan',
+                    'before' => (bool) $previous->notify_sound ? 'Aktif' : 'Nonaktif',
+                    'after' => $nextValues['notify_sound'] ? 'Aktif' : 'Nonaktif',
+                ];
+            }
+
+            if ((int) $previous->storage_warn_threshold !== $nextValues['storage_warn_threshold']) {
+                $hasStorageChange = true;
+                $changes[] = [
+                    'field' => 'storage_warn_threshold',
+                    'label' => 'Ambang Batas Peringatan Storage',
+                    'before' => ((int) $previous->storage_warn_threshold).'%',
+                    'after' => $nextValues['storage_warn_threshold'].'%',
+                ];
+            }
+
+            $prevTotal = round((float) $previous->storage_total_gb, 2);
+            $prevUsed = round((float) $previous->storage_used_gb, 2);
+
+            if (abs($prevTotal - $nextValues['storage_total_gb']) >= 0.01) {
+                $hasStorageChange = true;
+                $changes[] = [
+                    'field' => 'storage_total_gb',
+                    'label' => 'Kapasitas Total Storage Raspi',
+                    'before' => rtrim(rtrim(number_format($prevTotal, 1, '.', ''), '0'), '.').' GB',
+                    'after' => rtrim(rtrim(number_format($nextValues['storage_total_gb'], 1, '.', ''), '0'), '.').' GB',
+                ];
+            }
+
+            if (abs($prevUsed - $nextValues['storage_used_gb']) >= 0.01) {
+                $hasStorageChange = true;
+                $prevPercent = $prevTotal > 0 ? (int) round(($prevUsed / $prevTotal) * 100) : 0;
+                $nextPercent = $nextValues['storage_total_gb'] > 0
+                    ? (int) round(($nextValues['storage_used_gb'] / $nextValues['storage_total_gb']) * 100)
+                    : 0;
+                $changes[] = [
+                    'field' => 'storage_used_gb',
+                    'label' => 'Penggunaan Storage Raspi',
+                    'before' => number_format($prevUsed, 1, '.', '')." GB ({$prevPercent}%)",
+                    'after' => number_format($nextValues['storage_used_gb'], 1, '.', '')." GB ({$nextPercent}%)",
+                ];
+            }
+        }
+
+        InspectionSetting::query()->updateOrCreate(['id' => 1], $nextValues);
+
+        if (count($changes) > 0) {
+            $category = ($hasNotifChange && $hasStorageChange)
+                ? 'Notifikasi & Penyimpanan'
+                : ($hasNotifChange ? 'Notifikasi' : 'Penyimpanan Raspi');
+
+            $actorName = trim((string) ($authUserName ?: $nextValues['operator_name'] ?: 'Operator'));
+            $actorRole = trim((string) ($nextValues['operator_role'] ?: 'Carton Vision Line'));
+            $tz = config('app.timezone', 'Asia/Jakarta');
+
+            InspectionSettingLog::query()->create([
+                'actor_name' => $actorName,
+                'actor_role' => $actorRole,
+                'category' => $category,
+                'changes' => $changes,
+                'changed_at' => Carbon::now($tz),
+            ]);
+        }
+
+        return $this->getSettingLogs();
+    }
+
+    public function getSettingLogs(int $limit = 50): array
+    {
+        return InspectionSettingLog::query()
+            ->orderByDesc('changed_at')
+            ->orderByDesc('id')
+            ->limit($limit)
+            ->get()
+            ->map(function (InspectionSettingLog $log) {
+                $changedAt = Carbon::parse($log->changed_at);
+
+                return [
+                    'id' => (int) $log->id,
+                    'actorName' => $log->actor_name,
+                    'actorRole' => $log->actor_role,
+                    'category' => $log->category,
+                    'changes' => is_array($log->changes) ? $log->changes : [],
+                    'dateLabel' => $changedAt->format('d M Y'),
+                    'timestamp' => $changedAt->format('H:i:s'),
+                    'changedAt' => $changedAt->toIso8601String(),
+                ];
+            })
+            ->values()
+            ->all();
     }
 
     private function formatCarton(InspectionCarton $carton): array
@@ -329,8 +449,8 @@ class InspectionService
                     'station_no' => (int) $st->station_no,
                     'station_name' => $st->station_name,
                     'status' => $st->status,
-                    'cam1_image_path' => $st->cam1_image_path ?: null,
-                    'cam2_image_path' => $st->cam2_image_path ?: null,
+                    'cam1_image_path' => $this->normalizeCapturePath($st->cam1_image_path, $capturedAt),
+                    'cam2_image_path' => $this->normalizeCapturePath($st->cam2_image_path, $capturedAt),
                     'captured_at' => $capturedAt?->toIso8601String(),
                     'timestamp' => $capturedAt ? $capturedAt->format('H:i:s') : '-',
                     'defects' => $stDefects,
@@ -353,5 +473,29 @@ class InspectionService
             'stations' => $stations,
             'defects' => $defects,
         ];
+    }
+
+    private function normalizeCapturePath(?string $path, ?Carbon $capturedAt = null): ?string
+    {
+        if (! $path) {
+            return null;
+        }
+
+        if (preg_match('#^/captures/(station_\d+)/([^/]+)$#', $path, $m)) {
+            $stFolder = $m[1];
+            $file = $m[2];
+
+            if (preg_match('/(\d{4})(\d{2})(\d{2})/', $file, $dm)) {
+                $dateFolder = "{$dm[1]}-{$dm[2]}-{$dm[3]}";
+            } elseif ($capturedAt) {
+                $dateFolder = $capturedAt->format('Y-m-d');
+            } else {
+                return $path;
+            }
+
+            return "/captures/{$dateFolder}/{$stFolder}/{$file}";
+        }
+
+        return $path;
     }
 }

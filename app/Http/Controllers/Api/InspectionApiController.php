@@ -61,8 +61,14 @@ class InspectionApiController extends Controller
             'storageUsedGb' => ['required', 'numeric', 'min:0'],
         ]);
 
-        $this->inspectionService->updateSettings($validated);
+        $settingLogs = $this->inspectionService->updateSettings(
+            $validated,
+            $request->user()?->name
+        );
 
-        return response()->json(['ok' => true]);
+        return response()->json([
+            'ok' => true,
+            'settingLogs' => $settingLogs,
+        ]);
     }
 }

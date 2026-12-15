@@ -10,6 +10,7 @@ const REALTIME_POLL_MS = 2000;
 const passCartonCount = ref(0);
 const dailyPassStats = ref([]);
 const failCartonLogs = ref([]);
+const settingLogs = ref([]);
 const selectedId = ref(null);
 const searchQuery = ref('');
 const lastScanNotice = ref('');
@@ -88,6 +89,12 @@ function applyStatePayload(data, options = {}) {
     const incomingDaily = Array.isArray(data.dailyPassStats) ? data.dailyPassStats : [];
     if (JSON.stringify(dailyPassStats.value) !== JSON.stringify(incomingDaily)) {
         dailyPassStats.value = incomingDaily;
+    }
+
+    if (Array.isArray(data.settingLogs)) {
+        if (JSON.stringify(settingLogs.value) !== JSON.stringify(data.settingLogs)) {
+            settingLogs.value = data.settingLogs;
+        }
     }
 
     const prevFirstId = failCartonLogs.value[0]?.id || null;
@@ -369,19 +376,42 @@ export function useInspectionData(initialData = null) {
     });
 
     const filteredFailCartons = computed(() => {
-        const q = searchQuery.value.trim().toLowerCase();
-        if (!q) return failCartonLogs.value;
-        return failCartonLogs.value.filter(
-            (item) =>
-                item.id.toLowerCase().includes(q) ||
-                (item.stations || []).some(
-                    (st) =>
-                        st.station_name.toLowerCase().includes(q) ||
-                        (st.cam1_image_path && st.cam1_image_path.toLowerCase().includes(q)) ||
-                        (st.cam2_image_path && st.cam2_image_path.toLowerCase().includes(q)),
-                ) ||
-                item.defects.some((d) => d.defect_class.toLowerCase().includes(q)),
-        );
+        const raw = searchQuery.value.trim().toLowerCase();
+        if (!raw) return failCartonLogs.value;
+
+        const tokens = raw.split(/\s+/).filter(Boolean);
+
+        return failCartonLogs.value.filter((item) => {
+            const failStationLabels = [1, 2, 3, 4]
+                .filter((stNo) => item[`station_${stNo}`] === 'FAIL')
+                .map((stNo) => `st${stNo} st ${stNo} station ${stNo} stasiun ${stNo}`)
+                .join(' ');
+
+            const defectText = (item.defects || [])
+                .map((d) => `${d.defect_class || ''} ${d.camera || ''} st${d.station_no} station ${d.station_no}`)
+                .join(' ');
+
+            const imagePaths = (item.stations || [])
+                .map((st) => `${st.cam1_image_path || ''} ${st.cam2_image_path || ''}`)
+                .join(' ');
+
+            const searchable = [
+                item.id || '',
+                item.date_label || '',
+                item.timestamp || '',
+                item.inspected_at || '',
+                `${item.inference_ms ?? ''} ms`,
+                `${item.inference_ms ?? ''}ms`,
+                `${(item.defects || []).length} fail`,
+                failStationLabels,
+                defectText,
+                imagePaths,
+            ]
+                .join(' ')
+                .toLowerCase();
+
+            return tokens.every((token) => searchable.includes(token));
+        });
     });
 
     function selectCapture(id) {
@@ -407,7 +437,7 @@ export function useInspectionData(initialData = null) {
     }
 
     async function persistSettings() {
-        await saveInspectionSettings({
+        const response = await saveInspectionSettings({
             operatorName: operatorName.value,
             operatorRole: operatorRole.value,
             activeShift: activeShift.value,
@@ -418,12 +448,19 @@ export function useInspectionData(initialData = null) {
             storageTotalGb: storageTotalGb.value,
             storageUsedGb: storageUsedGb.value,
         });
+
+        if (Array.isArray(response?.settingLogs)) {
+            settingLogs.value = response.settingLogs;
+        }
+
+        return response;
     }
 
     return {
         passCartonCount,
         dailyPassStats,
         failCartonLogs,
+        settingLogs,
         selectedId,
         searchQuery,
         lastScanNotice,

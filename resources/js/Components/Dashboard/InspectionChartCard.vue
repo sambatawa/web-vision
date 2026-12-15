@@ -25,7 +25,6 @@ const {
     <div
         class="shrink-0 rounded-[26px] bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.03)] sm:p-6"
     >
-        <!-- Header + Mode Switcher -->
         <div class="flex items-center justify-between gap-2">
             <div>
                 <h2 class="text-xl font-semibold tracking-tight text-[#111827]">Grafik Inspeksi</h2>
@@ -62,7 +61,6 @@ const {
             </div>
         </div>
 
-        <!-- Mode 1 & 2 Switch Transition -->
         <Transition name="iv-tab" mode="out-in">
             <div v-if="chartMode === 'defect'" key="defect" class="mt-4">
                 <div class="relative rounded-[20px] bg-[#F5F6F8] px-4 pb-3 pt-4">
@@ -133,7 +131,6 @@ const {
                 </div>
             </div>
 
-            <!-- Mode 2: Donut Chart Rasio PASS vs FAIL -->
             <div v-else key="ratio" class="mt-4">
             <div class="flex items-center gap-4 rounded-[20px] bg-[#F5F6F8] p-4">
                 <div class="relative flex h-28 w-28 shrink-0 items-center justify-center">

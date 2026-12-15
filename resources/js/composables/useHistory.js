@@ -1,60 +1,172 @@
-import { ref, computed } from 'vue';
+import { ref, reactive, computed, watch } from 'vue';
 import { useInspectionData } from './useInspectionData';
 import { useNavigation } from './useNavigation';
+
+const ITEMS_PER_PAGE = 15;
 
 export function useHistory() {
     const {
         dailyPassStats,
         failCartonLogs,
         selectedId,
+        searchQuery,
         cartonStats,
         filteredFailCartons,
-        isRefreshing,
         selectCapture,
-        openJsonModal,
-        reloadJsonData,
     } = useInspectionData();
 
     const { navigateTo } = useNavigation();
 
-    const defectFilter = ref('ALL');
     const detailCartonId = ref(null);
+    const currentPage = ref(1);
+
+    const columnFilters = reactive({
+        station_1: 'ALL',
+        station_2: 'ALL',
+        station_3: 'ALL',
+        station_4: 'ALL',
+    });
+
+    const sortState = reactive({
+        key: 'inspected_at',
+        direction: 'desc',
+    });
 
     const detailCarton = computed(() => {
         if (!detailCartonId.value) return null;
         return failCartonLogs.value.find((c) => c.id === detailCartonId.value) || null;
     });
 
-    const availableDefectClasses = computed(() => {
-        const classes = new Set();
-        for (const carton of failCartonLogs.value) {
-            for (const defect of carton.defects) {
-                classes.add(defect.defect_class);
-            }
-        }
-        return ['ALL', ...Array.from(classes)];
+    const activeFilterCount = computed(() => {
+        let count = 0;
+        if (columnFilters.station_1 !== 'ALL') count += 1;
+        if (columnFilters.station_2 !== 'ALL') count += 1;
+        if (columnFilters.station_3 !== 'ALL') count += 1;
+        if (columnFilters.station_4 !== 'ALL') count += 1;
+        return count;
     });
 
-    const filterCounts = computed(() => {
-        const map = { ALL: filteredFailCartons.value.length };
-        for (const cls of availableDefectClasses.value) {
-            if (cls === 'ALL') continue;
-            map[cls] = filteredFailCartons.value.filter((carton) =>
-                carton.defects.some((d) => d.defect_class === cls),
-            ).length;
-        }
-        return map;
-    });
+    const hasActiveFilters = computed(() => activeFilterCount.value > 0);
 
     const filteredHistory = computed(() => {
-        if (defectFilter.value === 'ALL') return filteredFailCartons.value;
-        return filteredFailCartons.value.filter((carton) =>
-            carton.defects.some((d) => d.defect_class === defectFilter.value),
-        );
+        const list = filteredFailCartons.value.filter((carton) => {
+            for (const stNo of [1, 2, 3, 4]) {
+                const stKey = `station_${stNo}`;
+                if (columnFilters[stKey] !== 'ALL' && carton[stKey] !== columnFilters[stKey]) {
+                    return false;
+                }
+            }
+            return true;
+        });
+
+        const dir = sortState.direction === 'asc' ? 1 : -1;
+        return [...list].sort((a, b) => {
+            if (sortState.key === 'id') {
+                return String(a.id || '').localeCompare(String(b.id || '')) * dir;
+            }
+            if (sortState.key === 'defects') {
+                return ((a.defects?.length || 0) - (b.defects?.length || 0)) * dir;
+            }
+            if (sortState.key === 'inference_ms') {
+                return (Number(a.inference_ms ?? 0) - Number(b.inference_ms ?? 0)) * dir;
+            }
+            const timeA = Date.parse(a.inspected_at || '') || 0;
+            const timeB = Date.parse(b.inspected_at || '') || 0;
+            return (timeA - timeB) * dir;
+        });
     });
 
-    function setDefectFilter(defectClass) {
-        defectFilter.value = defectClass;
+    const totalItems = computed(() => filteredHistory.value.length);
+    const totalPages = computed(() => Math.max(1, Math.ceil(totalItems.value / ITEMS_PER_PAGE)));
+
+    watch(totalPages, (nextTotal) => {
+        if (currentPage.value > nextTotal) {
+            currentPage.value = nextTotal;
+        }
+    });
+
+    watch(searchQuery, () => {
+        currentPage.value = 1;
+    });
+
+    const paginatedHistory = computed(() => {
+        const start = (currentPage.value - 1) * ITEMS_PER_PAGE;
+        return filteredHistory.value.slice(start, start + ITEMS_PER_PAGE);
+    });
+
+    const pageStart = computed(() => {
+        if (totalItems.value === 0) return 0;
+        return (currentPage.value - 1) * ITEMS_PER_PAGE + 1;
+    });
+
+    const pageEnd = computed(() => {
+        if (totalItems.value === 0) return 0;
+        return Math.min(currentPage.value * ITEMS_PER_PAGE, totalItems.value);
+    });
+
+    const visiblePages = computed(() => {
+        const total = totalPages.value;
+        const current = currentPage.value;
+
+        if (total <= 7) {
+            return Array.from({ length: total }, (_, i) => i + 1);
+        }
+
+        const pages = [1];
+        const start = Math.max(2, current - 1);
+        const end = Math.min(total - 1, current + 1);
+
+        if (start > 2) pages.push('...');
+        for (let p = start; p <= end; p += 1) {
+            pages.push(p);
+        }
+        if (end < total - 1) pages.push('...');
+        pages.push(total);
+
+        return pages;
+    });
+
+    function goToPage(page) {
+        if (typeof page !== 'number') return;
+        currentPage.value = Math.min(Math.max(1, page), totalPages.value);
+    }
+
+    function prevPage() {
+        if (currentPage.value > 1) {
+            currentPage.value -= 1;
+        }
+    }
+
+    function nextPage() {
+        if (currentPage.value < totalPages.value) {
+            currentPage.value += 1;
+        }
+    }
+
+    function toggleSort(key) {
+        if (sortState.key === key) {
+            sortState.direction = sortState.direction === 'asc' ? 'desc' : 'asc';
+        } else {
+            sortState.key = key;
+            sortState.direction = key === 'id' ? 'asc' : 'desc';
+        }
+        currentPage.value = 1;
+    }
+
+    function cycleStationFilter(stNo) {
+        const key = `station_${stNo}`;
+        const order = ['ALL', 'FAIL', 'PASS'];
+        const nextIndex = (order.indexOf(columnFilters[key]) + 1) % order.length;
+        columnFilters[key] = order[nextIndex];
+        currentPage.value = 1;
+    }
+
+    function resetColumnFilters() {
+        columnFilters.station_1 = 'ALL';
+        columnFilters.station_2 = 'ALL';
+        columnFilters.station_3 = 'ALL';
+        columnFilters.station_4 = 'ALL';
+        currentPage.value = 1;
     }
 
     function openCartonDetail(carton) {
@@ -71,25 +183,32 @@ export function useHistory() {
         navigateTo('home');
     }
 
-    function viewRecordJson(carton) {
-        openJsonModal(carton);
-    }
-
     return {
         selectedId,
-        defectFilter,
         detailCarton,
-        availableDefectClasses,
-        filterCounts,
+        columnFilters,
+        sortState,
+        activeFilterCount,
+        hasActiveFilters,
         filteredHistory,
+        paginatedHistory,
+        itemsPerPage: ITEMS_PER_PAGE,
+        currentPage,
+        totalItems,
+        totalPages,
+        pageStart,
+        pageEnd,
+        visiblePages,
         dailyPassStats,
-        isRefreshing,
         summaryStats: cartonStats,
-        setDefectFilter,
+        goToPage,
+        prevPage,
+        nextPage,
+        toggleSort,
+        cycleStationFilter,
+        resetColumnFilters,
         openCartonDetail,
         closeCartonDetail,
         inspectInDashboard,
-        viewRecordJson,
-        reloadJsonData,
     };
 }

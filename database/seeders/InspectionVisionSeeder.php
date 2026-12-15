@@ -122,8 +122,8 @@ class InspectionVisionSeeder extends Seeder
                         'station_no' => $stNo,
                         'station_name' => "Station {$stNo}",
                         'status' => $item["station_{$stNo}"],
-                        'cam1_image_path' => "/captures/2026-12-07/krd_{$num}_st{$stNo}_cam1.jpg",
-                        'cam2_image_path' => $stNo >= 3 ? "/captures/2026-12-07/krd_{$num}_st{$stNo}_cam2.jpg" : null,
+                        'cam1_image_path' => "/captures/2026-12-07/station_{$stNo}/krd_{$num}_st{$stNo}_cam1.jpg",
+                        'cam2_image_path' => $stNo >= 3 ? "/captures/2026-12-07/station_{$stNo}/krd_{$num}_st{$stNo}_cam2.jpg" : null,
                         'captured_at' => $item['inspected_at'],
                     ]);
                     $stationMap[$stNo] = $st->id;

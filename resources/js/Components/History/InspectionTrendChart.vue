@@ -1,5 +1,5 @@
 <script setup>
-import { CalendarDays } from 'lucide-vue-next';
+import { ChevronLeft, ChevronRight } from 'lucide-vue-next';
 import { useInspectionTrend } from '../../composables/useInspectionTrend';
 
 const props = defineProps({
@@ -13,7 +13,7 @@ const props = defineProps({
     },
     activeFilterLabel: {
         type: String,
-        default: 'Semua FAIL',
+        default: 'FAIL',
     },
 });
 
@@ -21,6 +21,13 @@ const {
     chartContainerRef,
     granularity,
     granularityOptions,
+    selectedYear,
+    selectedMonth,
+    monthOptions,
+    availableYears,
+    canGoNextMonth,
+    prevMonth,
+    nextMonth,
     chartSeries,
     visibleSeries,
     seriesTotals,
@@ -32,7 +39,7 @@ const {
     yTicks,
     plottedPoints,
     seriesPaths,
-    normalAreaPath,
+    seriesAreaPaths,
     activePoint,
     tooltipStyle,
     shouldShowXLabel,
@@ -45,7 +52,6 @@ const {
     <section
         class="w-full shrink-0 rounded-[26px] bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.03)] sm:p-6"
     >
-        <!-- Header Bar -->
         <div class="flex flex-wrap items-start justify-between gap-3">
             <div>
                 <div class="flex flex-wrap items-center gap-2">
@@ -53,10 +59,9 @@ const {
                         Grafik Inspeksi
                     </h2>
                     <span
-                        class="inline-flex items-center gap-1 rounded-full bg-[#F5F6F8] px-2.5 py-0.5 text-[11px] font-semibold text-slate-600"
+                        class="inline-flex rounded-full bg-[#FFF0EA] px-2.5 py-0.5 text-xs font-bold text-[#FF5A1F]"
                     >
-                        <CalendarDays :size="12" />
-                        <span>{{ activeFilterLabel }}</span>
+                        {{ activeFilterLabel }}
                     </span>
                 </div>
 
@@ -66,58 +71,107 @@ const {
                 </p>
             </div>
 
-            <!-- Period Switcher -->
-            <div class="flex items-center gap-1 rounded-full bg-[#F5F6F8] p-1">
-                <button
-                    v-for="opt in granularityOptions"
-                    :key="opt.key"
-                    type="button"
-                    @click="
-                        granularity = opt.key;
-                        hoveredIndex = null;
-                    "
-                    :class="[
-                        'rounded-full px-3 py-1.5 text-xs font-semibold transition',
-                        granularity === opt.key
-                            ? 'bg-[#111827] text-white shadow-sm'
-                            : 'text-slate-600 hover:text-slate-900',
-                    ]"
+            <div class="flex flex-wrap items-center gap-2">
+                <div
+                    v-if="granularity === 'daily'"
+                    class="flex items-center gap-1 rounded-full bg-[#F5F6F8] p-1"
                 >
-                    {{ opt.label }}
-                </button>
+                    <button
+                        type="button"
+                        @click="prevMonth"
+                        title="Bulan sebelumnya"
+                        aria-label="Bulan sebelumnya"
+                        class="flex h-7 w-7 items-center justify-center rounded-full text-slate-600 transition hover:bg-white hover:text-[#111827] hover:shadow-xs"
+                    >
+                        <ChevronLeft :size="15" />
+                    </button>
+
+                    <select
+                        v-model.number="selectedMonth"
+                        @change="hoveredIndex = null"
+                        aria-label="Pilih bulan"
+                        class="no-native-arrow rounded-full bg-white px-2.5 py-1 text-xs font-semibold text-[#111827] shadow-2xs outline-none transition hover:bg-slate-50 focus:ring-1 focus:ring-[#FF5A1F]"
+                    >
+                        <option v-for="m in monthOptions" :key="m.value" :value="m.value">
+                            {{ m.label }}
+                        </option>
+                    </select>
+
+                    <select
+                        v-model.number="selectedYear"
+                        @change="hoveredIndex = null"
+                        aria-label="Pilih tahun"
+                        class="no-native-arrow rounded-full bg-white px-2 py-1 text-xs font-semibold text-[#111827] shadow-2xs outline-none transition hover:bg-slate-50 focus:ring-1 focus:ring-[#FF5A1F]"
+                    >
+                        <option v-for="y in availableYears" :key="y" :value="y">
+                            {{ y }}
+                        </option>
+                    </select>
+
+                    <button
+                        type="button"
+                        @click="nextMonth"
+                        :disabled="!canGoNextMonth"
+                        title="Bulan berikutnya"
+                        aria-label="Bulan berikutnya"
+                        class="flex h-7 w-7 items-center justify-center rounded-full text-slate-600 transition hover:bg-white hover:text-[#111827] hover:shadow-xs disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-slate-600 disabled:hover:shadow-none"
+                    >
+                        <ChevronRight :size="15" />
+                    </button>
+                </div>
+
+                <div class="flex items-center gap-1 rounded-full bg-[#F5F6F8] p-1">
+                    <button
+                        v-for="opt in granularityOptions"
+                        :key="opt.key"
+                        type="button"
+                        @click="
+                            granularity = opt.key;
+                            hoveredIndex = null;
+                        "
+                        :class="[
+                            'rounded-full px-3 py-1.5 text-xs font-semibold transition',
+                            granularity === opt.key
+                                ? 'bg-[#111827] text-white shadow-sm'
+                                : 'text-slate-600 hover:text-slate-900',
+                        ]"
+                    >
+                        {{ opt.label }}
+                    </button>
+                </div>
             </div>
         </div>
 
-        <!-- Interactive Legend Pills: Kardus Normal + 4 Defect Types -->
         <div class="mt-3 flex flex-wrap items-center gap-2 text-xs">
             <button
                 v-for="s in chartSeries"
                 :key="s.key"
                 type="button"
+                :title="`${s.label} (${s.stationHint})`"
                 @click="toggleSeries(s.key)"
                 :class="[
-                    'inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-semibold transition',
+                    'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-semibold transition sm:px-3',
                     visibleSeries[s.key]
                         ? `${s.pillBg} ${s.pillText}`
                         : 'bg-[#F5F6F8] text-[#8C93A0] opacity-55 hover:opacity-100',
                 ]"
             >
                 <span :class="['h-2 w-2 rounded-full', s.dotClass]" />
-                <span>{{ s.label }}</span>
-                <span class="text-[10px] opacity-75">({{ s.stationHint }})</span>
+                <span class="hidden sm:inline">{{ s.label }}</span>
+                <span class="text-[11px] font-semibold sm:text-[10px] sm:font-normal sm:opacity-75">
+                    <span class="hidden sm:inline">(</span>{{ s.stationHint }}<span class="hidden sm:inline">)</span>
+                </span>
                 <span class="rounded-full bg-white/85 px-1.5 py-0.5 text-[10px] font-bold text-[#111827]">
                     {{ seriesTotals[s.key] }}
                 </span>
             </button>
         </div>
 
-        <!-- Full-Width Responsive SVG Line Chart -->
         <div
             ref="chartContainerRef"
             class="relative mt-4 w-full select-none"
             @mouseleave="hoveredIndex = null"
         >
-            <!-- Floating Hover Tooltip -->
             <Transition name="iv-pop">
                 <div
                     v-if="activePoint"
@@ -144,7 +198,7 @@ const {
             </Transition>
 
             <svg
-                :key="granularity"
+                :key="granularity === 'daily' ? `daily-${selectedYear}-${selectedMonth}` : granularity"
                 :viewBox="`0 0 ${svgWidth} ${svgHeight}`"
                 :height="svgHeight"
                 class="block w-full overflow-visible"
@@ -152,13 +206,20 @@ const {
                 aria-label="Grafik inspeksi kardus normal dan 4 jenis defect per hari, bulan, dan tahun"
             >
                 <defs>
-                    <linearGradient id="normalSeriesArea" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stop-color="#10B981" stop-opacity="0.16" />
-                        <stop offset="100%" stop-color="#10B981" stop-opacity="0.0" />
+                    <linearGradient
+                        v-for="s in chartSeries"
+                        :key="`grad-${s.key}`"
+                        :id="`seriesArea-${s.key}`"
+                        x1="0"
+                        y1="0"
+                        x2="0"
+                        y2="1"
+                    >
+                        <stop offset="0%" :stop-color="s.color" stop-opacity="0.18" />
+                        <stop offset="100%" :stop-color="s.color" stop-opacity="0.0" />
                     </linearGradient>
                 </defs>
 
-                <!-- Horizontal Grid Lines & Y-Axis Labels -->
                 <g v-for="tick in yTicks" :key="`y-${tick.val}`">
                     <line
                         :x1="PAD.left"
@@ -181,15 +242,15 @@ const {
                     </text>
                 </g>
 
-                <!-- Soft Emerald Area Fill for Kardus Normal -->
                 <path
-                    v-if="visibleSeries.normal && normalAreaPath"
-                    :d="normalAreaPath"
-                    fill="url(#normalSeriesArea)"
+                    v-for="s in chartSeries"
+                    :key="`area-${s.key}`"
+                    v-show="visibleSeries[s.key] && seriesAreaPaths[s.key]"
+                    :d="seriesAreaPaths[s.key]"
+                    :fill="`url(#seriesArea-${s.key})`"
                     class="iv-area-fade"
                 />
 
-                <!-- 5 Lines: Kardus Normal + 4 Defect Types -->
                 <path
                     v-for="(s, idx) in chartSeries"
                     :key="`line-${s.key}`"
@@ -205,7 +266,6 @@ const {
                     class="iv-line-draw"
                 />
 
-                <!-- Hover Crosshair Line -->
                 <line
                     v-if="activePoint"
                     :x1="activePoint.x"
@@ -217,7 +277,6 @@ const {
                     stroke-dasharray="3 3"
                 />
 
-                <!-- Data Points & X-Axis Labels -->
                 <g v-for="pt in plottedPoints" :key="pt.key">
                     <circle
                         v-for="s in chartSeries"
@@ -232,7 +291,6 @@ const {
                         class="transition-all duration-150"
                     />
 
-                    <!-- X-Axis Label -->
                     <text
                         v-if="shouldShowXLabel(pt.idx, plottedPoints.length)"
                         :x="pt.x"
@@ -245,7 +303,6 @@ const {
                         {{ pt.label }}
                     </text>
 
-                    <!-- Invisible Wide Hover Hit Target -->
                     <rect
                         :x="pt.x - getHoverHitWidth(plottedPoints.length) / 2"
                         :y="PAD.top"

@@ -1,7 +1,6 @@
 <script setup>
 import InspectionLayout from '@/Layouts/InspectionLayout.vue';
 import {
-  RefreshCw,
   Maximize2,
   ArrowUpRight,
   FolderOpen,
@@ -22,7 +21,6 @@ const {
   dbConnected,
   dbError,
   isLoading,
-  isRefreshing,
   brokenCam1,
   brokenCam2,
   zoomedView,
@@ -32,7 +30,6 @@ const {
   selectStation,
   openZoom,
   closeZoom,
-  reloadJsonData,
   goToHistory
 } = useDashboard();
 </script>
@@ -72,17 +69,6 @@ const {
               (kardus {{ activeStation.carton_id }})
             </span>.
           </p>
-        </div>
-
-        <div class="flex items-center gap-2.5">
-          <button
-            @click="reloadJsonData"
-            :disabled="isRefreshing"
-            class="flex items-center gap-2 rounded-full bg-[#FF5A1F] px-5 py-2.5 text-xs font-semibold text-white shadow-[0_6px_16px_rgba(255,90,31,0.28)] transition hover:bg-[#EA4D14] disabled:opacity-80"
-          >
-            <RefreshCw :size="14" :class="{ 'animate-spin': isRefreshing }" />
-            <span>Refresh</span>
-          </button>
         </div>
       </div>
       <div class="flex min-h-0 flex-1 flex-col gap-4">
@@ -312,17 +298,8 @@ const {
       <p v-if="dbError" class="max-w-md text-xs text-[#FF5A1F]">
         {{ dbError }} — pastikan server berjalan.
       </p>
-      <button
-        @click="reloadJsonData"
-        :disabled="isRefreshing"
-        class="mt-1 flex items-center gap-2 rounded-full bg-[#FF5A1F] px-5 py-2.5 text-xs font-semibold text-white shadow-[0_6px_16px_rgba(255,90,31,0.28)] transition hover:bg-[#EA4D14] disabled:opacity-80"
-      >
-        <RefreshCw :size="14" :class="{ 'animate-spin': isRefreshing }" />
-        <span>Refresh</span>
-      </button>
     </section>
 
-    <!-- Right Sidebar Cards (4 cols) -->
     <aside class="flex min-h-0 flex-col gap-4 lg:col-span-4 lg:gap-5">
       <InspectionChartCard
         :active-station-no="selectedStationNo"

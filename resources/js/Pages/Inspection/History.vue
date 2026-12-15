@@ -2,11 +2,15 @@
 import InspectionLayout from '@/Layouts/InspectionLayout.vue';
 import {
   AlertTriangle,
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Eye,
-  FileJson,
-  RefreshCw,
-  Package
+  Package,
+  RotateCcw
 } from 'lucide-vue-next';
 import { useHistory } from '@/composables/useHistory';
 import InspectionTrendChart from '@/Components/History/InspectionTrendChart.vue';
@@ -14,22 +18,36 @@ import CartonDetailModal from '@/Components/Modals/CartonDetailModal.vue';
 
 const {
   detailCarton,
+  columnFilters,
+  sortState,
+  activeFilterCount,
+  hasActiveFilters,
   filteredHistory,
+  paginatedHistory,
+  itemsPerPage,
+  currentPage,
+  totalItems,
+  totalPages,
+  pageStart,
+  pageEnd,
+  visiblePages,
   dailyPassStats,
-  isRefreshing,
   summaryStats,
+  goToPage,
+  prevPage,
+  nextPage,
+  toggleSort,
+  cycleStationFilter,
+  resetColumnFilters,
   openCartonDetail,
   closeCartonDetail,
-  inspectInDashboard,
-  viewRecordJson,
-  reloadJsonData
+  inspectInDashboard
 } = useHistory();
 </script>
 
 <template>
     <InspectionLayout title="Riwayat">
   <div class="custom-scrollbar flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pr-1 lg:gap-5">
-    <!-- Top Per-Carton Summary KPI Strip -->
     <div class="grid shrink-0 grid-cols-1 gap-4 sm:grid-cols-3 lg:gap-5">
       <div
         class="flex items-center justify-between rounded-[24px] bg-white px-6 py-4 shadow-[0_1px_2px_rgba(16,24,40,0.03)]"
@@ -51,7 +69,7 @@ const {
       >
         <div>
           <p class="text-xs font-medium text-[#8C93A0]">
-            Kardus PASS ({{ summaryStats.passRate }}% • Count Only)
+            Kardus PASS
           </p>
           <p class="mt-1 text-2xl font-bold text-emerald-600">
             {{ summaryStats.passCartons }}
@@ -67,7 +85,7 @@ const {
         class="flex items-center justify-between rounded-[24px] bg-white px-6 py-4 shadow-[0_1px_2px_rgba(16,24,40,0.03)]"
       >
         <div>
-          <p class="text-xs font-medium text-[#8C93A0]">Kardus FAIL (Masuk Riwayat)</p>
+          <p class="text-xs font-medium text-[#8C93A0]">Kardus FAIL</p>
           <p class="mt-1 text-2xl font-bold text-[#FF5A1F]">
             {{ summaryStats.failCartons }}
             <span class="text-xs font-medium text-[#FF5A1F]/80">kardus</span>
@@ -79,74 +97,140 @@ const {
       </div>
     </div>
 
-    <!-- Grafik Inspeksi: Kardus Normal + 4 Jenis Defect dihitung per Station (Full Width) -->
     <InspectionTrendChart
       :records="filteredHistory"
       :daily-pass-stats="dailyPassStats"
-      active-filter-label="Semua FAIL"
+      :active-filter-label="hasActiveFilters ? `Terfilter (${activeFilterCount} kolom)` : 'FAIL'"
     />
 
-    <!-- History Card: Per Kardus FAIL (mengikuti ukuran halaman secara dinamis) -->
     <section
       class="flex flex-1 flex-col rounded-[26px] bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.03)] sm:p-6"
     >
       <div class="flex shrink-0 flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 class="text-xl font-semibold tracking-tight text-[#111827]">
-            Riwayat Inspeksi per Kardus (FAIL)
-          </h2>
+          <div class="flex flex-wrap items-center gap-2">
+            <h2 class="text-xl font-semibold tracking-tight text-[#111827]">
+              Riwayat Inspeksi
+            </h2>
+            <span
+              class="inline-flex rounded-full bg-[#FFF0EA] px-2.5 py-0.5 text-xs font-bold text-[#FF5A1F]"
+            >
+              FAIL
+            </span>
+          </div>
           <p class="mt-0.5 text-xs text-[#8C93A0]">
-            Hanya kardus dengan temuan FAIL yang tercatat di riwayat. Kardus PASS hanya menambah counter PASS.
+            Hanya kardus dengan temuan FAIL yang tercatat di riwayat.
           </p>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2.5">
+        <div v-if="hasActiveFilters" class="flex flex-wrap items-center gap-2.5">
           <button
-            @click="reloadJsonData"
-            :disabled="isRefreshing"
-            class="flex items-center gap-2 rounded-full bg-[#FF5A1F] px-5 py-2.5 text-xs font-semibold text-white shadow-[0_6px_16px_rgba(255,90,31,0.28)] transition hover:bg-[#EA4D14] disabled:opacity-80"
+            @click="resetColumnFilters"
+            class="flex items-center gap-1.5 rounded-full border border-[#FF5A1F]/25 bg-[#FFF0EA] px-4 py-2.5 text-xs font-semibold text-[#FF5A1F] transition hover:bg-[#FFE3D8]"
           >
-            <RefreshCw :size="14" :class="{ 'animate-spin': isRefreshing }" />
-            <span>Refresh</span>
+            <RotateCcw :size="13" />
+            <span>Reset Filter ({{ activeFilterCount }})</span>
           </button>
         </div>
       </div>
 
-      <!-- Table of FAIL Cartons -->
       <div class="mt-4 overflow-x-auto rounded-[20px] border border-[#ECEEF2]">
         <table class="w-full min-w-[860px] border-collapse text-left text-sm">
           <thead>
             <tr class="border-b border-[#ECEEF2] bg-[#F5F6F8] text-[11px] font-semibold uppercase tracking-wider text-[#6B7280]">
-              <th class="px-4 py-3.5 text-center w-12">No</th>
-              <th class="px-4 py-3.5">ID Kardus</th>
-              <th class="px-4 py-3.5">Waktu Inspeksi</th>
-              <th class="px-3 py-3.5 text-center">ST 1</th>
-              <th class="px-3 py-3.5 text-center">ST 2</th>
-              <th class="px-3 py-3.5 text-center">ST 3</th>
-              <th class="px-3 py-3.5 text-center">ST 4</th>
-              <th class="px-4 py-3.5 text-center">Temuan</th>
-              <th class="px-4 py-3.5 text-right">Inferensi</th>
+              <th class="w-12 px-4 py-3.5 text-center">No</th>
+              <th class="px-4 py-3.5">
+                <button
+                  type="button"
+                  @click="toggleSort('id')"
+                  class="inline-flex items-center gap-1 uppercase tracking-wider transition hover:text-[#111827]"
+                >
+                  <span>ID Kardus</span>
+                  <ArrowUp v-if="sortState.key === 'id' && sortState.direction === 'asc'" :size="12" class="text-[#FF5A1F]" />
+                  <ArrowDown v-else-if="sortState.key === 'id' && sortState.direction === 'desc'" :size="12" class="text-[#FF5A1F]" />
+                  <ArrowUpDown v-else :size="12" class="opacity-45" />
+                </button>
+              </th>
+              <th class="px-4 py-3.5">
+                <button
+                  type="button"
+                  @click="toggleSort('inspected_at')"
+                  class="inline-flex items-center gap-1 uppercase tracking-wider transition hover:text-[#111827]"
+                >
+                  <span>Waktu Inspeksi</span>
+                  <ArrowUp v-if="sortState.key === 'inspected_at' && sortState.direction === 'asc'" :size="12" class="text-[#FF5A1F]" />
+                  <ArrowDown v-else-if="sortState.key === 'inspected_at' && sortState.direction === 'desc'" :size="12" class="text-[#FF5A1F]" />
+                  <ArrowUpDown v-else :size="12" class="opacity-45" />
+                </button>
+              </th>
+              <th
+                v-for="stNo in [1, 2, 3, 4]"
+                :key="`header-st-${stNo}`"
+                class="px-3 py-3.5 text-center"
+              >
+                <button
+                  type="button"
+                  @click="cycleStationFilter(stNo)"
+                  :title="`Klik untuk filter ST ${stNo} (Semua / FAIL / PASS)`"
+                  class="inline-flex items-center justify-center gap-1 uppercase tracking-wider transition hover:text-[#111827]"
+                >
+                  <span>ST {{ stNo }}</span>
+                  <span
+                    v-if="columnFilters[`station_${stNo}`] !== 'ALL'"
+                    :class="[
+                      'rounded-full px-1.5 py-0.2 text-[9px] font-bold leading-4',
+                      columnFilters[`station_${stNo}`] === 'FAIL'
+                        ? 'bg-[#FFF0EA] text-[#FF5A1F]'
+                        : 'bg-emerald-50 text-emerald-700'
+                    ]"
+                  >
+                    {{ columnFilters[`station_${stNo}`] }}
+                  </span>
+                  <ArrowUpDown v-else :size="12" class="opacity-45" />
+                </button>
+              </th>
+              <th class="px-4 py-3.5 text-center">
+                <button
+                  type="button"
+                  @click="toggleSort('defects')"
+                  class="inline-flex items-center justify-center gap-1 uppercase tracking-wider transition hover:text-[#111827]"
+                >
+                  <span>Temuan</span>
+                  <ArrowUp v-if="sortState.key === 'defects' && sortState.direction === 'asc'" :size="12" class="text-[#FF5A1F]" />
+                  <ArrowDown v-else-if="sortState.key === 'defects' && sortState.direction === 'desc'" :size="12" class="text-[#FF5A1F]" />
+                  <ArrowUpDown v-else :size="12" class="opacity-45" />
+                </button>
+              </th>
+              <th class="px-4 py-3.5 text-right">
+                <button
+                  type="button"
+                  @click="toggleSort('inference_ms')"
+                  class="inline-flex items-center justify-end gap-1 uppercase tracking-wider transition hover:text-[#111827]"
+                >
+                  <span>Inferensi</span>
+                  <ArrowUp v-if="sortState.key === 'inference_ms' && sortState.direction === 'asc'" :size="12" class="text-[#FF5A1F]" />
+                  <ArrowDown v-else-if="sortState.key === 'inference_ms' && sortState.direction === 'desc'" :size="12" class="text-[#FF5A1F]" />
+                  <ArrowUpDown v-else :size="12" class="opacity-45" />
+                </button>
+              </th>
               <th class="px-4 py-3.5 text-right">Aksi</th>
             </tr>
           </thead>
 
           <tbody class="divide-y divide-[#ECEEF2] bg-white">
             <tr
-              v-for="(carton, index) in filteredHistory"
+              v-for="(carton, index) in paginatedHistory"
               :key="carton.id"
               class="transition-colors hover:bg-[#FAFAFB]"
             >
               <td class="px-4 py-3.5 text-center text-xs font-medium text-[#8C93A0]">
-                {{ index + 1 }}
+                {{ (currentPage - 1) * itemsPerPage + index + 1 }}
               </td>
 
-              <td class="px-4 py-3.5">
-                <div class="flex items-center gap-2.5">
-                  <span class="h-2 w-2 shrink-0 rounded-full bg-[#FF5A1F]" />
-                  <span class="font-mono text-xs font-bold text-[#111827]">
-                    {{ carton.id }}
-                  </span>
-                </div>
+              <td class="whitespace-nowrap px-4 py-3.5">
+                <span class="font-mono text-xs font-bold text-[#111827]">
+                  {{ carton.id }}
+                </span>
               </td>
 
               <td class="px-4 py-3.5 text-xs text-[#6B7280]">
@@ -192,19 +276,11 @@ const {
                     <Eye :size="14" />
                     <span>Lihat</span>
                   </button>
-
-                  <button
-                    @click="viewRecordJson(carton)"
-                    title="View JSON"
-                    class="flex h-8 w-8 items-center justify-center rounded-full bg-[#F5F6F8] text-slate-700 transition hover:bg-slate-200"
-                  >
-                    <FileJson :size="14" />
-                  </button>
                 </div>
               </td>
             </tr>
 
-            <tr v-if="filteredHistory.length === 0">
+            <tr v-if="paginatedHistory.length === 0">
               <td colspan="10" class="px-4 py-12 text-center text-xs text-[#8C93A0]">
                 Tidak ada data kardus FAIL yang cocok dengan filter atau pencarian.
               </td>
@@ -212,14 +288,69 @@ const {
           </tbody>
         </table>
       </div>
+
+      <div
+        v-if="totalItems > 0"
+        class="mt-4 flex flex-wrap items-center justify-between gap-3 pt-1"
+      >
+        <p class="text-xs text-[#8C93A0]">
+          Menampilkan
+          <span class="font-semibold text-[#111827]">{{ pageStart }}–{{ pageEnd }}</span>
+          dari
+          <span class="font-semibold text-[#111827]">{{ totalItems }}</span>
+          data
+        </p>
+
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            @click="prevPage"
+            :disabled="currentPage === 1"
+            class="inline-flex items-center gap-1 rounded-full border border-[#ECEEF2] bg-white px-3 py-1.5 text-xs font-semibold text-[#4B5563] transition hover:bg-[#F5F6F8] hover:text-[#111827] disabled:cursor-not-allowed disabled:opacity-45"
+          >
+            <ChevronLeft :size="14" />
+            <span>Sebelumnya</span>
+          </button>
+
+          <template v-for="(page, idx) in visiblePages" :key="`page-${idx}-${page}`">
+            <span
+              v-if="page === '...'"
+              class="px-1.5 text-xs font-medium text-[#9CA3AF]"
+            >
+              ...
+            </span>
+            <button
+              v-else
+              type="button"
+              @click="goToPage(page)"
+              :class="[
+                'flex h-8 min-w-[32px] items-center justify-center rounded-full px-2.5 text-xs font-semibold transition',
+                page === currentPage
+                  ? 'bg-[#FF5A1F] text-white shadow-[0_4px_12px_rgba(255,90,31,0.28)]'
+                  : 'border border-[#ECEEF2] bg-white text-[#4B5563] hover:bg-[#F5F6F8] hover:text-[#111827]'
+              ]"
+            >
+              {{ page }}
+            </button>
+          </template>
+
+          <button
+            type="button"
+            @click="nextPage"
+            :disabled="currentPage === totalPages"
+            class="inline-flex items-center gap-1 rounded-full border border-[#ECEEF2] bg-white px-3 py-1.5 text-xs font-semibold text-[#4B5563] transition hover:bg-[#F5F6F8] hover:text-[#111827] disabled:cursor-not-allowed disabled:opacity-45"
+          >
+            <span>Berikutnya</span>
+            <ChevronRight :size="14" />
+          </button>
+        </div>
+      </div>
     </section>
 
-    <!-- Modal Detail Kardus FAIL (muncul saat klik tombol Lihat) -->
     <CartonDetailModal
       :carton="detailCarton"
       @close="closeCartonDetail"
       @open-dashboard="inspectInDashboard"
-      @open-json="viewRecordJson"
     />
   </div>
     </InspectionLayout>

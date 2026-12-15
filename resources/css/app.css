@@ -23,7 +23,6 @@
     }
 }
 
-/* Subtle custom scrollbar for logs list */
 .custom-scrollbar::-webkit-scrollbar {
     width: 5px;
 }
@@ -41,7 +40,6 @@
     background: #b8bfcc;
 }
 
-/* Subtle dark grid pattern for capture fallback preview */
 .vision-grid-bg {
     background-color: #151821;
     background-image:
@@ -51,12 +49,10 @@
     background-size: 100% 100%, 28px 28px, 28px 28px;
 }
 
-/* Pure typography wordmark for IV (cerah hangat khas Sinar Meadow) */
 .iv-wordmark {
     font-family: 'Outfit', 'Plus Jakarta Sans', system-ui, sans-serif;
 }
 
-/* Prevent duplicate dropdown arrow from @tailwindcss/forms / browser native select */
 select.no-native-arrow {
     -webkit-appearance: none;
     -moz-appearance: none;
@@ -64,9 +60,6 @@ select.no-native-arrow {
     background-image: none !important;
 }
 
-/* ============================================================
-   Subtle UI & Chart Motion System
-   ============================================================ */
 @keyframes ivFadeUp {
     from {
         opacity: 0;
@@ -134,7 +127,6 @@ select.no-native-arrow {
     animation: ivAreaFade 0.6s ease-out 0.12s both;
 }
 
-/* Vue <Transition> presets */
 .iv-tab-enter-active,
 .iv-tab-leave-active {
     transition: opacity 0.2s ease, transform 0.2s ease;

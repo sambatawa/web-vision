@@ -4,7 +4,6 @@ import {
     AlertTriangle,
     Camera,
     CameraOff,
-    FileJson,
     FolderOpen,
     ExternalLink,
     X,
@@ -17,7 +16,7 @@ const props = defineProps({
     },
 });
 
-const emit = defineEmits(['close', 'open-dashboard', 'open-json']);
+const emit = defineEmits(['close', 'open-dashboard']);
 
 const selectedStationNo = ref(1);
 const brokenCam1 = ref(false);
@@ -66,7 +65,6 @@ const activeStation = computed(() => {
             <div
                 class="iv-modal-panel flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-[28px] bg-white shadow-2xl"
             >
-            <!-- Modal Header -->
             <div
                 class="flex shrink-0 items-start justify-between gap-4 border-b border-[#ECEEF2] px-6 py-4"
             >
@@ -97,9 +95,7 @@ const activeStation = computed(() => {
                 </button>
             </div>
 
-            <!-- Modal Scrollable Body -->
             <div class="custom-scrollbar flex-1 space-y-5 overflow-y-auto p-6">
-                <!-- Detail FAIL Breakdown -->
                 <div>
                     <p class="mb-2.5 text-xs font-semibold uppercase tracking-wide text-[#8C93A0]">
                         Detail Temuan FAIL pada Kardus Ini
@@ -123,7 +119,7 @@ const activeStation = computed(() => {
                                         {{ defect.defect_class }}
                                     </p>
                                     <p class="mt-0.5 text-xs text-[#6B7280]">
-                                        Station {{ defect.station_no }} • {{ defect.camera }}
+                                        Station {{ defect.station_no }} - {{ defect.camera }}
                                     </p>
                                 </div>
                             </div>
@@ -136,10 +132,9 @@ const activeStation = computed(() => {
                     </div>
                 </div>
 
-                <!-- Station Selector Tabs (Station 1 - 4) -->
                 <div v-if="carton.stations && carton.stations.length > 0">
                     <p class="mb-2.5 text-xs font-semibold uppercase tracking-wide text-[#8C93A0]">
-                        Capture per Station (ST 1–2: 1 Kamera • ST 3–4: 2 Kamera)
+                        Capture per Station
                     </p>
                     <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                         <button
@@ -181,7 +176,6 @@ const activeStation = computed(() => {
                         </button>
                     </div>
 
-                    <!-- Preview Kamera: 1 Kamera (Station 1 & 2) atau 2 Kamera (Station 3 & 4) -->
                     <div
                         v-if="activeStation"
                         :class="[
@@ -189,7 +183,6 @@ const activeStation = computed(() => {
                             activeStation.station_no >= 3 ? 'sm:grid-cols-2' : '',
                         ]"
                     >
-                        <!-- Kamera 1 -->
                         <div class="vision-grid-bg relative h-52 overflow-hidden rounded-[20px]">
                             <template v-if="activeStation.cam1_image_path">
                                 <img
@@ -246,7 +239,6 @@ const activeStation = computed(() => {
                             </div>
                         </div>
 
-                        <!-- Kamera 2 (Khusus Station 3 & Station 4) -->
                         <div
                             v-if="activeStation.station_no >= 3"
                             class="vision-grid-bg relative h-52 overflow-hidden rounded-[20px]"
@@ -309,33 +301,22 @@ const activeStation = computed(() => {
                 </div>
             </div>
 
-            <!-- Modal Footer -->
             <div
-                class="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-[#ECEEF2] px-6 py-4"
+                class="flex shrink-0 flex-wrap items-center justify-end gap-2.5 border-t border-[#ECEEF2] px-6 py-4"
             >
                 <button
-                    @click="emit('open-json', carton)"
-                    class="flex items-center gap-2 rounded-full border border-[#E6E8EC] bg-white px-4 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+                    @click="emit('open-dashboard', carton.id)"
+                    class="flex items-center gap-1.5 rounded-full bg-[#111827] px-4 py-2 text-xs font-semibold text-white transition hover:bg-slate-800"
                 >
-                    <FileJson :size="14" />
-                    <span>Lihat JSON</span>
+                    <ExternalLink :size="14" />
+                    <span>Buka di Dashboard</span>
                 </button>
-
-                <div class="flex items-center gap-2.5">
-                    <button
-                        @click="emit('open-dashboard', carton.id)"
-                        class="flex items-center gap-1.5 rounded-full bg-[#111827] px-4 py-2 text-xs font-semibold text-white transition hover:bg-slate-800"
-                    >
-                        <ExternalLink :size="14" />
-                        <span>Buka di Dashboard</span>
-                    </button>
-                    <button
-                        @click="emit('close')"
-                        class="rounded-full bg-[#F4F5F7] px-4 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-200"
-                    >
-                        Tutup
-                    </button>
-                </div>
+                <button
+                    @click="emit('close')"
+                    class="rounded-full bg-[#F4F5F7] px-4 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-200"
+                >
+                    Tutup
+                </button>
             </div>
         </div>
         </div>

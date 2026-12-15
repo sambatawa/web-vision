@@ -108,6 +108,9 @@ function resolveDefectKey(defect) {
 
 export function useInspectionTrend(props) {
     const granularity = ref('daily');
+    const now = new Date();
+    const selectedYear = ref(now.getFullYear());
+    const selectedMonth = ref(now.getMonth());
     const visibleSeries = ref({
         normal: true,
         biru: true,
@@ -116,6 +119,58 @@ export function useInspectionTrend(props) {
         robek: true,
     });
     const hoveredIndex = ref(null);
+
+    const monthOptions = MONTH_LONG_ID.map((label, index) => ({ value: index, label }));
+
+    const availableYears = computed(() => {
+        const currentYear = new Date().getFullYear();
+        let minYear = Math.min(currentYear - 2, selectedYear.value);
+
+        for (const rec of props.records || []) {
+            const dt = parseDateValue(rec?.inspected_at || rec?.date_label);
+            if (!dt) continue;
+            const y = dt.getFullYear();
+            if (y < minYear) minYear = y;
+        }
+        for (const st of props.dailyPassStats || []) {
+            const dt = parseDateValue(st?.date);
+            if (!dt) continue;
+            const y = dt.getFullYear();
+            if (y < minYear) minYear = y;
+        }
+
+        const years = [];
+        for (let y = minYear; y <= currentYear; y++) {
+            years.push(y);
+        }
+        return years;
+    });
+
+    const canGoNextMonth = computed(() => {
+        const currentYear = new Date().getFullYear();
+        return selectedYear.value < currentYear || selectedMonth.value < 11;
+    });
+
+    function prevMonth() {
+        hoveredIndex.value = null;
+        if (selectedMonth.value === 0) {
+            selectedMonth.value = 11;
+            selectedYear.value -= 1;
+        } else {
+            selectedMonth.value -= 1;
+        }
+    }
+
+    function nextMonth() {
+        if (!canGoNextMonth.value) return;
+        hoveredIndex.value = null;
+        if (selectedMonth.value === 11) {
+            selectedMonth.value = 0;
+            selectedYear.value += 1;
+        } else {
+            selectedMonth.value += 1;
+        }
+    }
 
     const chartContainerRef = ref(null);
     const containerWidth = ref(960);
@@ -191,8 +246,8 @@ export function useInspectionTrend(props) {
         const buckets = new Map();
 
         if (granularity.value === 'daily') {
-            const year = anchor.getFullYear();
-            const month = anchor.getMonth();
+            const year = selectedYear.value;
+            const month = selectedMonth.value;
             const daysInMonth = new Date(year, month + 1, 0).getDate();
             for (let day = 1; day <= daysInMonth; day++) {
                 const d = new Date(year, month, day);
@@ -371,13 +426,23 @@ export function useInspectionTrend(props) {
         return map;
     });
 
-    const normalAreaPath = computed(() => {
+    const seriesAreaPaths = computed(() => {
         const pts = plottedPoints.value;
-        const line = seriesPaths.value.normal;
-        if (!pts.length || !line) return '';
+        const map = {};
+        if (!pts.length) return map;
         const baseY = PAD.top + plotHeight;
-        return `${line} L ${pts[pts.length - 1].x.toFixed(2)} ${baseY.toFixed(2)} L ${pts[0].x.toFixed(2)} ${baseY.toFixed(2)} Z`;
+        const lastX = pts[pts.length - 1].x.toFixed(2);
+        const firstX = pts[0].x.toFixed(2);
+        for (const s of CHART_SERIES) {
+            const line = seriesPaths.value[s.key];
+            map[s.key] = line
+                ? `${line} L ${lastX} ${baseY.toFixed(2)} L ${firstX} ${baseY.toFixed(2)} Z`
+                : '';
+        }
+        return map;
     });
+
+    const normalAreaPath = computed(() => seriesAreaPaths.value.normal || '');
 
     const activePoint = computed(() => {
         if (hoveredIndex.value === null) return null;
@@ -414,6 +479,13 @@ export function useInspectionTrend(props) {
         chartContainerRef,
         granularity,
         granularityOptions,
+        selectedYear,
+        selectedMonth,
+        monthOptions,
+        availableYears,
+        canGoNextMonth,
+        prevMonth,
+        nextMonth,
         chartSeries: CHART_SERIES,
         visibleSeries,
         seriesTotals,
@@ -425,6 +497,7 @@ export function useInspectionTrend(props) {
         yTicks,
         plottedPoints,
         seriesPaths,
+        seriesAreaPaths,
         normalAreaPath,
         activePoint,
         tooltipStyle,

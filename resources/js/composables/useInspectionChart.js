@@ -51,7 +51,7 @@ const DEFECT_BAR_META = [
 export function useInspectionChart() {
     const { failCartonLogs, cartonStats } = useInspectionData();
 
-    const chartMode = ref('defect'); // 'defect' | 'ratio'
+    const chartMode = ref('defect');
 
     const defectChartData = computed(() => {
         const counts = { biru: 0, segel: 0, bocor: 0, robek: 0 };

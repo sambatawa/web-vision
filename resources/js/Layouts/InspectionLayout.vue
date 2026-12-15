@@ -3,7 +3,6 @@ import { Head, usePage } from '@inertiajs/vue3';
 import { hydrateInspectionState } from '../composables/useInspectionData';
 import SidebarNav from '../Components/Layout/SidebarNav.vue';
 import TopHeader from '../Components/Layout/TopHeader.vue';
-import CaptureJsonModal from '../Components/Modals/CaptureJsonModal.vue';
 
 defineProps({
     title: {
@@ -28,7 +27,5 @@ hydrateInspectionState(page.props.initialInspection);
                 <slot />
             </div>
         </div>
-
-        <CaptureJsonModal />
     </div>
 </template>

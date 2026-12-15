@@ -15,10 +15,8 @@ export function useDashboard() {
         dbConnected,
         dbError,
         isLoading,
-        isRefreshing,
         selectCapture,
         openJsonModal,
-        reloadJsonData,
         persistSettings,
     } = useInspectionData();
 
@@ -27,7 +25,7 @@ export function useDashboard() {
     const selectedStationNo = ref(1);
     const brokenCam1 = ref(false);
     const brokenCam2 = ref(false);
-    const zoomedView = ref(null); // 'cam1' | 'cam2' | null
+    const zoomedView = ref(null);
 
     function pickDefaultStation(carton) {
         if (!carton || !Array.isArray(carton.stations) || carton.stations.length === 0) {
@@ -165,7 +163,6 @@ export function useDashboard() {
         dbConnected,
         dbError,
         isLoading,
-        isRefreshing,
         brokenCam1,
         brokenCam2,
         zoomedView,
@@ -176,7 +173,6 @@ export function useDashboard() {
         openZoom,
         closeZoom,
         openJsonModal,
-        reloadJsonData,
         persistSettings,
         goToHistory,
         goToSettings,

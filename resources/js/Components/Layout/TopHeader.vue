@@ -1,17 +1,20 @@
 <script setup>
-import { ref } from 'vue';
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
 import {
     Search,
     Bell,
     HardDrive,
     AlertTriangle,
     CheckCircle2,
+    X,
+    ArrowRight,
 } from 'lucide-vue-next';
 import { useInspectionData } from '../../composables/useInspectionData';
 import { useNavigation } from '../../composables/useNavigation';
 
 const {
     searchQuery,
+    filteredFailCartons,
     operatorName,
     operatorRole,
     operatorInitials,
@@ -22,9 +25,15 @@ const {
     selectCapture,
 } = useInspectionData();
 
-const { currentNavMeta, logoutNotice, navigateTo } = useNavigation();
+const { activeNav, currentNavMeta, logoutNotice, navigateTo } = useNavigation();
 
 const showNotifMenu = ref(false);
+const showSearchDropdown = ref(false);
+const searchContainerRef = ref(null);
+const notifContainerRef = ref(null);
+
+const hasSearchQuery = computed(() => searchQuery.value.trim().length > 0);
+const searchPreviewResults = computed(() => filteredFailCartons.value.slice(0, 6));
 
 function handleNotificationClick(item) {
     if (item.cartonId) {
@@ -35,6 +44,56 @@ function handleNotificationClick(item) {
     }
     showNotifMenu.value = false;
 }
+
+function handleSearchFocus() {
+    showNotifMenu.value = false;
+    showSearchDropdown.value = true;
+}
+
+function clearSearch() {
+    searchQuery.value = '';
+    showSearchDropdown.value = false;
+}
+
+function handleSearchEnter() {
+    if (!hasSearchQuery.value) return;
+    showSearchDropdown.value = false;
+    if (activeNav.value !== 'history') {
+        navigateTo('history');
+    }
+}
+
+function handleSelectSearchResult(carton) {
+    selectCapture(carton.id);
+    showSearchDropdown.value = false;
+    if (activeNav.value !== 'home') {
+        navigateTo('home');
+    }
+}
+
+function viewAllSearchResults() {
+    showSearchDropdown.value = false;
+    if (activeNav.value !== 'history') {
+        navigateTo('history');
+    }
+}
+
+function handleClickOutside(event) {
+    if (searchContainerRef.value && !searchContainerRef.value.contains(event.target)) {
+        showSearchDropdown.value = false;
+    }
+    if (notifContainerRef.value && !notifContainerRef.value.contains(event.target)) {
+        showNotifMenu.value = false;
+    }
+}
+
+onMounted(() => {
+    document.addEventListener('mousedown', handleClickOutside);
+});
+
+onBeforeUnmount(() => {
+    document.removeEventListener('mousedown', handleClickOutside);
+});
 </script>
 
 <template>
@@ -72,7 +131,7 @@ function handleNotificationClick(item) {
                 </button>
             </Transition>
 
-            <div class="relative hidden sm:block">
+            <div ref="searchContainerRef" class="relative hidden sm:block">
                 <Search
                     class="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#9CA3AF]"
                     :size="16"
@@ -81,13 +140,108 @@ function handleNotificationClick(item) {
                     v-model="searchQuery"
                     type="text"
                     placeholder="Cari kardus, stasiun, atau fail..."
-                    class="w-56 rounded-full border border-[#E6E8EC] bg-[#FAFAFB] py-2.5 pl-10 pr-4 text-sm text-slate-800 placeholder:text-[#9CA3AF] outline-none transition focus:border-[#FF5A1F] focus:bg-white focus:ring-0 md:w-64 xl:w-72"
+                    @focus="handleSearchFocus"
+                    @input="showSearchDropdown = true"
+                    @keydown.enter.prevent="handleSearchEnter"
+                    @keydown.esc="showSearchDropdown = false"
+                    class="w-56 rounded-full border border-[#E6E8EC] bg-[#FAFAFB] py-2.5 pl-10 pr-9 text-sm text-slate-800 placeholder:text-[#9CA3AF] outline-none transition focus:border-[#FF5A1F] focus:bg-white focus:ring-0 md:w-64 xl:w-72"
                 />
+                <button
+                    v-if="hasSearchQuery"
+                    type="button"
+                    @click="clearSearch"
+                    aria-label="Hapus pencarian"
+                    class="absolute right-3 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-full bg-[#ECEEF2] text-slate-600 transition hover:bg-slate-300 hover:text-slate-900"
+                >
+                    <X :size="12" />
+                </button>
+
+                <Transition name="iv-dropdown">
+                    <div
+                        v-if="showSearchDropdown && hasSearchQuery"
+                        class="absolute right-0 top-12 z-40 w-80 overflow-hidden rounded-[22px] border border-[#ECEEF2] bg-white p-3 shadow-xl sm:w-96"
+                    >
+                        <div class="flex items-center justify-between border-b border-[#ECEEF2] px-1.5 pb-2">
+                            <p class="text-xs font-semibold text-[#111827]">
+                                Hasil Pencarian ({{ filteredFailCartons.length }})
+                            </p>
+                            <button
+                                type="button"
+                                @click="clearSearch"
+                                class="text-[11px] font-semibold text-[#8C93A0] transition hover:text-[#FF5A1F]"
+                            >
+                                Bersihkan
+                            </button>
+                        </div>
+
+                        <div
+                            v-if="searchPreviewResults.length > 0"
+                            class="custom-scrollbar mt-2 max-h-72 space-y-1.5 overflow-y-auto"
+                        >
+                            <button
+                                v-for="carton in searchPreviewResults"
+                                :key="`search-${carton.id}`"
+                                type="button"
+                                @click="handleSelectSearchResult(carton)"
+                                class="flex w-full items-center justify-between gap-3 rounded-[14px] px-3 py-2.5 text-left transition hover:bg-[#F5F6F8]"
+                            >
+                                <div class="min-w-0 flex-1">
+                                    <div class="flex items-center gap-2">
+                                        <span class="h-2 w-2 shrink-0 rounded-full bg-[#FF5A1F]" />
+                                        <span class="truncate font-mono text-xs font-bold text-[#111827]">
+                                            {{ carton.id }}
+                                        </span>
+                                    </div>
+                                    <p class="mt-0.5 truncate text-[11px] text-[#8C93A0]">
+                                        {{ carton.date_label }} • {{ carton.timestamp }}
+                                        <template v-if="carton.defects?.length">
+                                            • {{ carton.defects[0].defect_class }}
+                                        </template>
+                                    </p>
+                                </div>
+
+                                <div class="flex shrink-0 items-center gap-1">
+                                    <span
+                                        v-for="stNo in [1, 2, 3, 4].filter((n) => carton[`station_${n}`] === 'FAIL')"
+                                        :key="`search-${carton.id}-st-${stNo}`"
+                                        class="rounded-full bg-[#FFF0EA] px-2 py-0.5 text-[10px] font-bold text-[#FF5A1F]"
+                                    >
+                                        ST {{ stNo }}
+                                    </span>
+                                </div>
+                            </button>
+                        </div>
+
+                        <div
+                            v-else
+                            class="mt-2 rounded-[14px] bg-[#F5F6F8] px-4 py-5 text-center text-xs text-[#8C93A0]"
+                        >
+                            Tidak ada kardus yang cocok dengan "<span class="font-semibold text-[#111827]">{{ searchQuery }}</span>".
+                        </div>
+
+                        <div
+                            v-if="filteredFailCartons.length > 0"
+                            class="mt-2 border-t border-[#ECEEF2] pt-2"
+                        >
+                            <button
+                                type="button"
+                                @click="viewAllSearchResults"
+                                class="flex w-full items-center justify-center gap-1.5 rounded-[12px] bg-[#FFF0EA] px-3 py-2 text-xs font-semibold text-[#FF5A1F] transition hover:bg-[#FFE3D8]"
+                            >
+                                <span>Lihat semua {{ filteredFailCartons.length }} hasil di Riwayat</span>
+                                <ArrowRight :size="13" />
+                            </button>
+                        </div>
+                    </div>
+                </Transition>
             </div>
 
-            <div class="relative">
+            <div ref="notifContainerRef" class="relative">
                 <button
-                    @click="showNotifMenu = !showNotifMenu"
+                    @click="
+                        showNotifMenu = !showNotifMenu;
+                        showSearchDropdown = false;
+                    "
                     aria-label="Notifikasi"
                     class="relative flex h-10 w-10 items-center justify-center rounded-full border border-[#ECEEF2] bg-white text-slate-700 transition hover:bg-slate-50"
                 >

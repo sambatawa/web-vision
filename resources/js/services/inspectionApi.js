@@ -25,7 +25,6 @@ async function request(path, options = {}) {
             if (errBody?.message) message = errBody.message;
             else if (errBody?.error) message = errBody.error;
         } catch {
-            // ignore non-JSON error body
         }
         throw new Error(message);
     }
