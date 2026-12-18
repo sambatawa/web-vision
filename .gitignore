@@ -30,6 +30,7 @@ __pycache__/
 node_modules/
 .sqlite
 .sqlite3
+captures/
 .db
 .jpg
 .jpeg
