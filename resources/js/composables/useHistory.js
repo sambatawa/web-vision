@@ -20,6 +20,39 @@ export function useHistory() {
     const detailCartonId = ref(null);
     const currentPage = ref(1);
 
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const exportPeriod = ref('daily');
+    const exportDate = ref(todayIso);
+    const exportMonth = ref(todayIso.slice(0, 7));
+
+    watch(
+        () => failCartonLogs.value[0]?.inspected_at,
+        (latestIso) => {
+            if (!latestIso) return;
+            const datePart = String(latestIso).slice(0, 10);
+            if (/^\d{4}-\d{2}-\d{2}$/.test(datePart) && exportDate.value === todayIso) {
+                exportDate.value = datePart;
+                exportMonth.value = datePart.slice(0, 7);
+            }
+        },
+        { immediate: true },
+    );
+
+    function buildExportUrl(format) {
+        const params = new URLSearchParams({ period: exportPeriod.value });
+        if (exportPeriod.value === 'monthly') {
+            params.set('month', exportMonth.value);
+        } else {
+            params.set('date', exportDate.value);
+        }
+        return `/riwayat/export/${format}?${params.toString()}`;
+    }
+
+    function downloadExport(format) {
+        if (typeof window === 'undefined') return;
+        window.location.href = buildExportUrl(format);
+    }
+
     const columnFilters = reactive({
         station_1: 'ALL',
         station_2: 'ALL',
@@ -155,9 +188,7 @@ export function useHistory() {
 
     function cycleStationFilter(stNo) {
         const key = `station_${stNo}`;
-        const order = ['ALL', 'FAIL', 'PASS'];
-        const nextIndex = (order.indexOf(columnFilters[key]) + 1) % order.length;
-        columnFilters[key] = order[nextIndex];
+        columnFilters[key] = columnFilters[key] === 'FAIL' ? 'ALL' : 'FAIL';
         currentPage.value = 1;
     }
 
@@ -186,6 +217,9 @@ export function useHistory() {
     return {
         selectedId,
         detailCarton,
+        exportPeriod,
+        exportDate,
+        exportMonth,
         columnFilters,
         sortState,
         activeFilterCount,
@@ -210,5 +244,6 @@ export function useHistory() {
         openCartonDetail,
         closeCartonDetail,
         inspectInDashboard,
+        downloadExport,
     };
 }

@@ -17,12 +17,12 @@ const {
   activeStation,
   selectedStationNo,
   cartonStats,
-  filteredFailCartons,
+  todayFailCartons,
+  todayDateLabel,
   dbConnected,
   dbError,
   isLoading,
   brokenCam1,
-  brokenCam2,
   zoomedView,
   zoomedImageBroken,
   zoomedImagePath,
@@ -72,12 +72,7 @@ const {
         </div>
       </div>
       <div class="flex min-h-0 flex-1 flex-col gap-4">
-        <div
-          :class="[
-            'grid min-h-65 flex-1 grid-cols-1 gap-4',
-            activeStation.station_no >= 3 ? 'sm:grid-cols-2' : ''
-          ]"
-        >
+        <div class="grid min-h-65 flex-1 grid-cols-1 gap-4">
           <div class="vision-grid-bg relative min-h-60 overflow-hidden rounded-[22px]">
             <template v-if="activeStation.cam1_image_path">
               <img
@@ -148,79 +143,6 @@ const {
               </span>
             </div>
           </div>
-          <div
-            v-if="activeStation.station_no >= 3"
-            class="vision-grid-bg relative min-h-60 overflow-hidden rounded-[22px]"
-          >
-            <template v-if="activeStation.cam2_image_path">
-              <img
-                v-if="!brokenCam2"
-                :src="activeStation.cam2_image_path"
-                :alt="activeStation.cam2_image_path"
-                @error="brokenCam2 = true"
-                class="h-full w-full object-cover"
-              />
-              <div
-                v-else
-                class="flex h-full w-full flex-col items-center justify-center p-5 text-center text-slate-300"
-              >
-                <div
-                  class="mb-2.5 flex h-11 w-11 items-center justify-center rounded-2xl bg-white/10 text-[#FF5A1F] ring-1 ring-white/15 backdrop-blur-xs"
-                >
-                  <Camera :size="20" />
-                </div>
-                <p class="text-sm font-semibold text-white">
-                  {{ activeStation.station_name }}
-                </p>
-                <p class="mt-1 max-w-xs text-xs text-slate-400">
-                  File belum ditemukan secara lokal.
-                </p>
-              </div>
-            </template>
-            <div
-              v-else
-              class="flex h-full w-full flex-col items-center justify-center p-5 text-center text-slate-400"
-            >
-              <div
-                class="mb-2.5 flex h-11 w-11 items-center justify-center rounded-2xl bg-white/5 text-slate-500 ring-1 ring-white/10"
-              >
-                <CameraOff :size="20" />
-              </div>
-              <p class="mt-1 max-w-xs text-xs text-slate-500">
-                Tidak ada capture CAM 2 pada {{ activeStation.station_name }}.
-              </p>
-            </div>
-
-            <div
-              class="absolute left-4 top-4 flex items-center gap-2 rounded-full bg-white/95 px-3.5 py-1.5 text-xs font-semibold text-slate-800 shadow-sm backdrop-blur-xs"
-            >
-              <span
-                :class="[
-                  'h-2 w-2 rounded-full',
-                  activeStation.cam2_image_path ? 'bg-[#FF5A1F]' : 'bg-slate-400'
-                ]"
-              />
-              <span>CAM 2 - {{ activeStation.timestamp }}</span>
-            </div>
-
-            <button
-              v-if="activeStation.cam2_image_path"
-              @click="openZoom('cam2')"
-              title="Expand CAM 2 Capture"
-              class="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-white/95 text-slate-800 shadow-sm transition hover:scale-105 hover:bg-white"
-            >
-              <Maximize2 :size="16" />
-            </button>
-
-            <div
-              class="absolute bottom-3 left-3 right-3 flex items-center gap-2 rounded-xl bg-black/55 px-3.5 py-2 font-mono text-[11px] text-slate-200 backdrop-blur-md"
-            >
-              <FolderOpen :size="13" class="shrink-0 text-[#FF5A1F]" />
-              <span class="truncate">
-                {{ activeStation.cam2_image_path || 'Belum ada path CAM 2' }}
-              </span>
-            </div>
-          </div>
         </div>
 
         <div class="flex shrink-0 flex-col justify-between gap-3 rounded-[22px] bg-[#F5F6F8] p-4 sm:p-5">
@@ -275,12 +197,6 @@ const {
                 <span class="rounded bg-[#F5F6F8] px-1.5 py-0.5 text-slate-700">
                   Kamera 1
                 </span>
-                <span
-                  v-if="station.station_no >= 3"
-                  class="rounded bg-[#F5F6F8] px-1.5 py-0.5 text-slate-700"
-                >
-                  Kamera 2
-                </span>
               </div>
             </button>
           </div>
@@ -296,7 +212,7 @@ const {
         {{ isLoading ? 'Memuat data inspeksi...' : 'Belum ada data kardus FAIL.' }}
       </p>
       <p v-if="dbError" class="max-w-md text-xs text-[#FF5A1F]">
-        {{ dbError }} — pastikan server berjalan.
+        {{ dbError }} - pastikan server berjalan.
       </p>
     </section>
 
@@ -311,7 +227,7 @@ const {
           <div>
             <h2 class="text-xl font-semibold tracking-tight text-[#111827]">Kardus FAIL</h2>
             <p class="mt-0.5 text-xs text-[#8C93A0]">
-              {{ activeCapture?.date_label || '-' }}
+              Hari ini • {{ todayDateLabel }}
             </p>
           </div>
           <button
@@ -345,7 +261,7 @@ const {
             </thead>
             <tbody class="divide-y divide-[#ECEEF2] bg-white">
               <tr
-                v-for="carton in filteredFailCartons"
+                v-for="carton in todayFailCartons"
                 :key="carton.id"
                 @click="handleSelectCapture(carton.id)"
                 :class="[
@@ -376,9 +292,9 @@ const {
                 </td>
               </tr>
 
-              <tr v-if="filteredFailCartons.length === 0">
+              <tr v-if="todayFailCartons.length === 0">
                 <td colspan="3" class="px-3 py-8 text-center text-xs text-[#8C93A0]">
-                  Tidak ada kardus FAIL yang cocok.
+                  Belum ada kardus FAIL hari ini.
                 </td>
               </tr>
             </tbody>

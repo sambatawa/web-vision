@@ -53,7 +53,7 @@ const emit = defineEmits(['close']);
                 >
                     <Camera :size="32" class="mb-2 text-[#FF5A1F]" />
                     <p class="text-sm font-semibold text-white">
-                        {{ view === 'cam1' ? 'Kamera 1 Capture Snapshot' : 'Kamera 2 Capture Snapshot' }}
+                        Kamera 1 Capture Snapshot
                     </p>
                     <p class="mt-1 text-xs text-slate-400">
                         File belum tersedia di folder lokal.

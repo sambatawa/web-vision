@@ -392,7 +392,7 @@ export function useInspectionData(initialData = null) {
                 .join(' ');
 
             const imagePaths = (item.stations || [])
-                .map((st) => `${st.cam1_image_path || ''} ${st.cam2_image_path || ''}`)
+                .map((st) => st.cam1_image_path || '')
                 .join(' ');
 
             const searchable = [

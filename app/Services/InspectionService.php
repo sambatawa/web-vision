@@ -31,7 +31,7 @@ class InspectionService
                 [
                     'station_no' => 3,
                     'defect_class' => 'Kemasan Robek_FAIL',
-                    'camera' => 'CAM 2',
+                    'camera' => 'CAM 1',
                     'confidence' => 0.91,
                 ],
             ],
@@ -48,7 +48,7 @@ class InspectionService
                 [
                     'station_no' => 4,
                     'defect_class' => 'Kemasan Bocor_FAIL',
-                    'camera' => 'CAM 2',
+                    'camera' => 'CAM 1',
                     'confidence' => 0.94,
                 ],
             ],
@@ -212,12 +212,10 @@ class InspectionService
 
             for ($stNo = 1; $stNo <= 4; $stNo++) {
                 $custom = $customStations->first(fn ($s) => (int) ($s['station_no'] ?? 0) === $stNo);
-                $isDualCam = $stNo >= 3;
                 $incomingStatus = $resolveIncomingStatus($stNo);
 
                 $cam1Path = $custom !== null ? ($custom['cam1_image_path'] ?? null) : null;
-                $cam2Path = ($custom !== null && $isDualCam) ? ($custom['cam2_image_path'] ?? null) : null;
-                $hasActivity = $incomingStatus !== null || $cam1Path !== null || $cam2Path !== null;
+                $hasActivity = $incomingStatus !== null || $cam1Path !== null;
 
                 $existingStation = InspectionStation::query()
                     ->where('carton_id', $carton->id)
@@ -235,9 +233,6 @@ class InspectionService
                     if ($cam1Path !== null) {
                         $existingStation->cam1_image_path = $cam1Path;
                     }
-                    if ($cam2Path !== null) {
-                        $existingStation->cam2_image_path = $cam2Path;
-                    }
                     if ($hasActivity) {
                         $existingStation->captured_at = $stationCapturedAt;
                     }
@@ -250,7 +245,6 @@ class InspectionService
                         'station_name' => "Station {$stNo}",
                         'status' => $incomingStatus,
                         'cam1_image_path' => $cam1Path,
-                        'cam2_image_path' => $cam2Path,
                         'captured_at' => $hasActivity ? $stationCapturedAt : null,
                     ]);
                 }
@@ -260,14 +254,13 @@ class InspectionService
 
             foreach ($defects as $d) {
                 $stNo = (int) ($d['station_no'] ?? 1);
-                $cameraName = ($stNo >= 3 && ($d['camera'] ?? '') === 'CAM 2') ? 'CAM 2' : 'CAM 1';
 
                 InspectionDefect::query()->create([
                     'carton_id' => $carton->id,
                     'station_id' => $stationIdByNo[$stNo],
                     'station_no' => $stNo,
                     'defect_class' => $d['defect_class'] ?? 'Defect_FAIL',
-                    'camera' => $cameraName,
+                    'camera' => 'CAM 1',
                     'confidence' => (float) ($d['confidence'] ?? 0.90),
                 ]);
             }
@@ -450,7 +443,6 @@ class InspectionService
                     'station_name' => $st->station_name,
                     'status' => $st->status,
                     'cam1_image_path' => $this->normalizeCapturePath($st->cam1_image_path, $capturedAt),
-                    'cam2_image_path' => $this->normalizeCapturePath($st->cam2_image_path, $capturedAt),
                     'captured_at' => $capturedAt?->toIso8601String(),
                     'timestamp' => $capturedAt ? $capturedAt->format('H:i:s') : '-',
                     'defects' => $stDefects,

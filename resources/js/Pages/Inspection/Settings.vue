@@ -572,7 +572,7 @@ const {
       >
         <p class="text-xs text-[#8C93A0]">
           Menampilkan
-          <span class="font-semibold text-[#111827]">{{ logPageStart }}–{{ logPageEnd }}</span>
+          <span class="font-semibold text-[#111827]">{{ logPageStart }}-{{ logPageEnd }}</span>
           dari
           <span class="font-semibold text-[#111827]">{{ logTotalItems }}</span>
           data

@@ -24,7 +24,6 @@ export function useDashboard() {
 
     const selectedStationNo = ref(1);
     const brokenCam1 = ref(false);
-    const brokenCam2 = ref(false);
     const zoomedView = ref(null);
 
     function pickDefaultStation(carton) {
@@ -41,14 +40,36 @@ export function useDashboard() {
             if (nextId === prevId && prevId !== undefined) return;
             selectedStationNo.value = pickDefaultStation(activeCapture.value);
             brokenCam1.value = false;
-            brokenCam2.value = false;
         },
         { immediate: true },
     );
 
     watch(selectedStationNo, () => {
         brokenCam1.value = false;
-        brokenCam2.value = false;
+    });
+
+    function getTodayDateKey() {
+        const now = new Date();
+        const y = now.getFullYear();
+        const m = String(now.getMonth() + 1).padStart(2, '0');
+        const d = String(now.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+    }
+
+    const todayDateLabel = computed(() => {
+        const now = new Date();
+        return now.toLocaleDateString('id-ID', {
+            day: 'numeric',
+            month: 'long',
+            year: 'numeric',
+        });
+    });
+
+    const todayFailCartons = computed(() => {
+        const todayKey = getTodayDateKey();
+        return filteredFailCartons.value.filter(
+            (carton) => String(carton.inspected_at || '').slice(0, 10) === todayKey,
+        );
     });
 
     const latestStations = computed(() => {
@@ -68,7 +89,7 @@ export function useDashboard() {
                     inference_ms: carton.inference_ms ?? 0,
                 };
                 if (!latestAny) latestAny = enriched;
-                if (found.cam1_image_path || found.cam2_image_path) {
+                if (found.cam1_image_path) {
                     latestWithImage = enriched;
                     break;
                 }
@@ -83,7 +104,6 @@ export function useDashboard() {
                 station_name: `Station ${stationNo}`,
                 status: 'PASS',
                 cam1_image_path: null,
-                cam2_image_path: null,
                 captured_at: null,
                 timestamp: '-',
                 inference_ms: activeCapture.value?.inference_ms ?? 0,
@@ -101,30 +121,26 @@ export function useDashboard() {
     });
 
     watch(
-        () => [activeStation.value?.cam1_image_path, activeStation.value?.cam2_image_path],
+        () => activeStation.value?.cam1_image_path,
         () => {
             brokenCam1.value = false;
-            brokenCam2.value = false;
         },
     );
 
     const zoomedImageBroken = computed(() => {
         if (zoomedView.value === 'cam1') return brokenCam1.value;
-        if (zoomedView.value === 'cam2') return brokenCam2.value;
         return false;
     });
 
     const zoomedImagePath = computed(() => {
         if (!activeStation.value) return '';
         if (zoomedView.value === 'cam1') return activeStation.value.cam1_image_path || '';
-        if (zoomedView.value === 'cam2') return activeStation.value.cam2_image_path || '';
         return '';
     });
 
     function handleSelectCapture(id) {
         selectCapture(id);
         brokenCam1.value = false;
-        brokenCam2.value = false;
     }
 
     function selectStation(stationNo) {
@@ -133,7 +149,6 @@ export function useDashboard() {
 
     function openZoom(view) {
         if (view === 'cam1' && !activeStation.value?.cam1_image_path) return;
-        if (view === 'cam2' && !activeStation.value?.cam2_image_path) return;
         zoomedView.value = view;
     }
 
@@ -157,6 +172,8 @@ export function useDashboard() {
         selectedStationNo,
         cartonStats,
         filteredFailCartons,
+        todayFailCartons,
+        todayDateLabel,
         storageStatus,
         notifyStorageLow,
         notifyOnFail,
@@ -164,7 +181,6 @@ export function useDashboard() {
         dbError,
         isLoading,
         brokenCam1,
-        brokenCam2,
         zoomedView,
         zoomedImageBroken,
         zoomedImagePath,

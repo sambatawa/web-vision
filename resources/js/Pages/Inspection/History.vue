@@ -9,6 +9,8 @@ import {
   ChevronLeft,
   ChevronRight,
   Eye,
+  FileSpreadsheet,
+  FileText,
   Package,
   RotateCcw
 } from 'lucide-vue-next';
@@ -18,6 +20,9 @@ import CartonDetailModal from '@/Components/Modals/CartonDetailModal.vue';
 
 const {
   detailCarton,
+  exportPeriod,
+  exportDate,
+  exportMonth,
   columnFilters,
   sortState,
   activeFilterCount,
@@ -41,7 +46,8 @@ const {
   resetColumnFilters,
   openCartonDetail,
   closeCartonDetail,
-  inspectInDashboard
+  inspectInDashboard,
+  downloadExport
 } = useHistory();
 </script>
 
@@ -123,13 +129,75 @@ const {
           </p>
         </div>
 
-        <div v-if="hasActiveFilters" class="flex flex-wrap items-center gap-2.5">
+        <div class="flex flex-wrap items-center gap-2">
           <button
+            v-if="hasActiveFilters"
+            type="button"
             @click="resetColumnFilters"
-            class="flex items-center gap-1.5 rounded-full border border-[#FF5A1F]/25 bg-[#FFF0EA] px-4 py-2.5 text-xs font-semibold text-[#FF5A1F] transition hover:bg-[#FFE3D8]"
+            class="flex items-center gap-1.5 rounded-full border border-[#FF5A1F]/25 bg-[#FFF0EA] px-3.5 py-2 text-xs font-semibold text-[#FF5A1F] transition hover:bg-[#FFE3D8]"
           >
             <RotateCcw :size="13" />
             <span>Reset Filter ({{ activeFilterCount }})</span>
+          </button>
+
+          <div class="flex flex-wrap items-center gap-1.5 rounded-full bg-[#F5F6F8] p-1">
+            <button
+              type="button"
+              @click="exportPeriod = 'daily'"
+              :class="[
+                'rounded-full px-3 py-1 text-xs font-semibold transition',
+                exportPeriod === 'daily'
+                  ? 'bg-[#111827] text-white shadow-xs'
+                  : 'text-[#6B7280] hover:text-[#111827]'
+              ]"
+            >
+              Harian
+            </button>
+            <button
+              type="button"
+              @click="exportPeriod = 'monthly'"
+              :class="[
+                'rounded-full px-3 py-1 text-xs font-semibold transition',
+                exportPeriod === 'monthly'
+                  ? 'bg-[#111827] text-white shadow-xs'
+                  : 'text-[#6B7280] hover:text-[#111827]'
+              ]"
+            >
+              Bulanan
+            </button>
+
+            <input
+              v-if="exportPeriod === 'daily'"
+              v-model="exportDate"
+              type="date"
+              aria-label="Pilih tanggal export"
+              class="rounded-full border border-[#E6E8EC] bg-white px-3 py-1 text-xs font-semibold text-[#111827] outline-none transition focus:border-[#FF5A1F]"
+            />
+            <input
+              v-else
+              v-model="exportMonth"
+              type="month"
+              aria-label="Pilih bulan export"
+              class="rounded-full border border-[#E6E8EC] bg-white px-3 py-1 text-xs font-semibold text-[#111827] outline-none transition focus:border-[#FF5A1F]"
+            />
+          </div>
+
+          <button
+            type="button"
+            @click="downloadExport('excel')"
+            class="flex items-center gap-1.5 rounded-full bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-[0_4px_12px_rgba(5,150,105,0.25)] transition hover:bg-emerald-700"
+          >
+            <FileSpreadsheet :size="14" />
+            <span>Excel</span>
+          </button>
+
+          <button
+            type="button"
+            @click="downloadExport('pdf')"
+            class="flex items-center gap-1.5 rounded-full bg-[#FF5A1F] px-4 py-2 text-xs font-semibold text-white shadow-[0_4px_12px_rgba(255,90,31,0.28)] transition hover:bg-[#EA4D14]"
+          >
+            <FileText :size="14" />
+            <span>PDF</span>
           </button>
         </div>
       </div>
@@ -171,20 +239,15 @@ const {
                 <button
                   type="button"
                   @click="cycleStationFilter(stNo)"
-                  :title="`Klik untuk filter ST ${stNo} (Semua / FAIL / PASS)`"
+                  :title="`Klik untuk filter ST ${stNo} (Semua / FAIL)`"
                   class="inline-flex items-center justify-center gap-1 uppercase tracking-wider transition hover:text-[#111827]"
                 >
                   <span>ST {{ stNo }}</span>
                   <span
-                    v-if="columnFilters[`station_${stNo}`] !== 'ALL'"
-                    :class="[
-                      'rounded-full px-1.5 py-0.2 text-[9px] font-bold leading-4',
-                      columnFilters[`station_${stNo}`] === 'FAIL'
-                        ? 'bg-[#FFF0EA] text-[#FF5A1F]'
-                        : 'bg-emerald-50 text-emerald-700'
-                    ]"
+                    v-if="columnFilters[`station_${stNo}`] === 'FAIL'"
+                    class="rounded-full bg-[#FFF0EA] px-1.5 py-0.2 text-[9px] font-bold leading-4 text-[#FF5A1F]"
                   >
-                    {{ columnFilters[`station_${stNo}`] }}
+                    FAIL
                   </span>
                   <ArrowUpDown v-else :size="12" class="opacity-45" />
                 </button>
@@ -295,7 +358,7 @@ const {
       >
         <p class="text-xs text-[#8C93A0]">
           Menampilkan
-          <span class="font-semibold text-[#111827]">{{ pageStart }}–{{ pageEnd }}</span>
+          <span class="font-semibold text-[#111827]">{{ pageStart }}-{{ pageEnd }}</span>
           dari
           <span class="font-semibold text-[#111827]">{{ totalItems }}</span>
           data

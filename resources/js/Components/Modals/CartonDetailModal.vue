@@ -20,7 +20,6 @@ const emit = defineEmits(['close', 'open-dashboard']);
 
 const selectedStationNo = ref(1);
 const brokenCam1 = ref(false);
-const brokenCam2 = ref(false);
 
 function pickDefaultStation(carton) {
     if (!carton || !Array.isArray(carton.stations) || carton.stations.length === 0) return 1;
@@ -34,7 +33,6 @@ watch(
         if (nextId && nextId !== prevId) {
             selectedStationNo.value = pickDefaultStation(props.carton);
             brokenCam1.value = false;
-            brokenCam2.value = false;
         }
     },
     { immediate: true },
@@ -42,7 +40,6 @@ watch(
 
 watch(selectedStationNo, () => {
     brokenCam1.value = false;
-    brokenCam2.value = false;
 });
 
 const activeStation = computed(() => {
@@ -171,17 +168,14 @@ const activeStation = computed(() => {
                                         : 'text-[#8C93A0]',
                                 ]"
                             >
-                                {{ st.station_no >= 3 ? '2 Kamera (Kam 1 & 2)' : '1 Kamera (Kam 1)' }}
+                                1 Kamera (Kam 1)
                             </span>
                         </button>
                     </div>
 
                     <div
                         v-if="activeStation"
-                        :class="[
-                            'mt-3 grid grid-cols-1 gap-4',
-                            activeStation.station_no >= 3 ? 'sm:grid-cols-2' : '',
-                        ]"
+                        class="mt-3 grid grid-cols-1 gap-4"
                     >
                         <div class="vision-grid-bg relative h-52 overflow-hidden rounded-[20px]">
                             <template v-if="activeStation.cam1_image_path">
@@ -235,65 +229,6 @@ const activeStation = computed(() => {
                                 <FolderOpen :size="12" class="shrink-0 text-[#FF5A1F]" />
                                 <span class="truncate">
                                     {{ activeStation.cam1_image_path || 'Belum ada path Kamera 1' }}
-                                </span>
-                            </div>
-                        </div>
-
-                        <div
-                            v-if="activeStation.station_no >= 3"
-                            class="vision-grid-bg relative h-52 overflow-hidden rounded-[20px]"
-                        >
-                            <template v-if="activeStation.cam2_image_path">
-                                <img
-                                    v-if="!brokenCam2"
-                                    :src="activeStation.cam2_image_path"
-                                    :alt="activeStation.cam2_image_path"
-                                    @error="brokenCam2 = true"
-                                    class="h-full w-full object-cover"
-                                />
-                                <div
-                                    v-else
-                                    class="flex h-full w-full flex-col items-center justify-center p-4 text-center text-slate-300"
-                                >
-                                    <Camera :size="22" class="mb-2 text-[#FF5A1F]" />
-                                    <p class="text-xs font-semibold text-white">
-                                        {{ activeStation.station_name }} • Kamera 2
-                                    </p>
-                                    <p class="mt-0.5 text-[11px] text-slate-400">
-                                        Preview fallback path gambar
-                                    </p>
-                                </div>
-                            </template>
-                            <div
-                                v-else
-                                class="flex h-full w-full flex-col items-center justify-center p-4 text-center text-slate-400"
-                            >
-                                <CameraOff :size="20" class="mb-1.5 text-slate-500" />
-                                <p class="text-xs font-semibold text-slate-300">
-                                    Kamera 2 Tidak Aktif
-                                </p>
-                            </div>
-
-                            <div
-                                class="absolute left-3 top-3 flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-1 text-[11px] font-semibold text-slate-800 shadow-sm"
-                            >
-                                <span
-                                    :class="[
-                                        'h-2 w-2 rounded-full',
-                                        activeStation.cam2_image_path
-                                            ? 'bg-[#FF5A1F]'
-                                            : 'bg-slate-400',
-                                    ]"
-                                />
-                                <span>Kamera 2</span>
-                            </div>
-
-                            <div
-                                class="absolute bottom-2.5 left-2.5 right-2.5 flex items-center gap-2 rounded-xl bg-black/55 px-3 py-1.5 font-mono text-[10px] text-slate-200 backdrop-blur-md"
-                            >
-                                <FolderOpen :size="12" class="shrink-0 text-[#FF5A1F]" />
-                                <span class="truncate">
-                                    {{ activeStation.cam2_image_path || 'Belum ada path Kamera 2' }}
                                 </span>
                             </div>
                         </div>
