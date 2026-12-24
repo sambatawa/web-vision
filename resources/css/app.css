@@ -43,9 +43,11 @@ html.dark {
     body,
     #app {
         width: 100%;
+        max-width: 100%;
         min-height: 100vh;
         margin: 0;
         padding: 0;
+        overflow-x: hidden;
         background-color: var(--iv-bg);
         color: var(--iv-text-primary);
         font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;

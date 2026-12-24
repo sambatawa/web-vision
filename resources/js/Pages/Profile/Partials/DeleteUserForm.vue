@@ -70,16 +70,18 @@ const closeModal = () => {
 
                 <div class="mt-6">
                     <InputLabel
-                        for="password"
+                        for="delete_account_password"
                         value="Password"
                         class="sr-only"
                     />
 
                     <TextInput
-                        id="password"
+                        id="delete_account_password"
+                        name="password"
                         ref="passwordInput"
                         v-model="form.password"
                         type="password"
+                        autocomplete="current-password"
                         class="mt-1 block w-3/4"
                         placeholder="Password"
                         @keyup.enter="deleteUser"

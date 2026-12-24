@@ -59,7 +59,7 @@ const stationColumnHeaders = [
 
 <template>
     <InspectionLayout title="Riwayat">
-  <div class="custom-scrollbar flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pr-1 lg:gap-5">
+  <div class="custom-scrollbar flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-x-hidden overflow-y-auto lg:gap-5 lg:pr-1">
     <div class="grid shrink-0 grid-cols-1 gap-4 sm:grid-cols-3 lg:gap-5">
       <MetricSparkCard
         label="Total Kardus Diinspeksi"
@@ -156,6 +156,8 @@ const stationColumnHeaders = [
 
             <input
               v-if="exportPeriod === 'daily'"
+              id="export-date-input"
+              name="export_date"
               v-model="exportDate"
               type="date"
               min="2024-01-01"
@@ -165,6 +167,8 @@ const stationColumnHeaders = [
             />
             <input
               v-else
+              id="export-month-input"
+              name="export_month"
               v-model="exportMonth"
               type="month"
               min="2024-01"

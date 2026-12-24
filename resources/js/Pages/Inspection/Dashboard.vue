@@ -248,7 +248,7 @@ const {
             >
               {{ todayDefectSummary.deltaLabel }}
             </span>
-            <span class="rounded-full bg-white/80 px-2 py-0.5 text-[10px] font-semibold text-[#6B7280] dark:bg-[#1F2532] dark:text-[#9CA3AF]">
+            <span class="shrink-0 whitespace-nowrap rounded-full bg-white/80 px-2 py-0.5 text-[10px] font-semibold text-[#6B7280] dark:bg-[#1F2532] dark:text-[#9CA3AF]">
               Hari ini
             </span>
           </div>
@@ -303,7 +303,7 @@ const {
             >
               {{ item.deltaLabel }}
             </span>
-            <span class="rounded-full bg-white/80 px-2 py-0.5 text-[10px] font-semibold text-[#6B7280] dark:bg-[#1F2532] dark:text-[#9CA3AF]">
+            <span class="shrink-0 whitespace-nowrap rounded-full bg-white/80 px-2 py-0.5 text-[10px] font-semibold text-[#6B7280] dark:bg-[#1F2532] dark:text-[#9CA3AF]">
               ST {{ item.stationNo }}
             </span>
           </div>
@@ -386,12 +386,6 @@ const {
                       class="inline-flex rounded-md bg-[#F5F6F8] px-1.5 py-0.5 text-[10px] font-medium text-[#4B5563]"
                     >
                       {{ stNo === 1 ? 'Biru' : stNo === 2 ? 'Segel' : stNo === 3 ? 'Sobek' : 'Bocor' }}
-                    </span>
-                    <span
-                      class="truncate text-[11px] text-[#8C93A0]"
-                      :title="carton.defects.map((d) => `ST${d.station_no}: ${d.defect_class}`).join(', ')"
-                    >
-                      {{ carton.defects[0]?.defect_class || '-' }}
                     </span>
                   </div>
                 </td>

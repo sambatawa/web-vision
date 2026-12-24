@@ -257,7 +257,7 @@ function startRealtimeSync() {
     window.addEventListener('focus', handleVisibilityOrFocus);
 }
 
-export function hydrateInspectionState(initialData) {
+export function hydrateInspectionState(initialData = null) {
     if (initialData) {
         const firstHydrate = !initialized;
         initialized = true;
@@ -265,6 +265,9 @@ export function hydrateInspectionState(initialData) {
             syncSettings: firstHydrate,
             followLatest: false,
         });
+    } else if (!initialized) {
+        initialized = true;
+        loadFromDatabase({ silent: false, syncSettings: true, followLatest: false });
     }
     startRealtimeSync();
 }

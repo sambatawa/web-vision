@@ -142,6 +142,8 @@ const activePointTotal = computed(() => {
                     </button>
 
                     <select
+                        id="trend-month-select"
+                        name="trend_month"
                         v-model.number="selectedMonth"
                         @change="hoveredIndex = null"
                         aria-label="Pilih bulan"
@@ -153,6 +155,8 @@ const activePointTotal = computed(() => {
                     </select>
 
                     <select
+                        id="trend-year-select"
+                        name="trend_year"
                         v-model.number="selectedYear"
                         @change="hoveredIndex = null"
                         aria-label="Pilih tahun"

@@ -141,8 +141,12 @@ onBeforeUnmount(() => {
                     :size="16"
                 />
                 <input
+                    id="global-search-input"
+                    name="search"
                     v-model="searchQuery"
                     type="text"
+                    autocomplete="off"
+                    aria-label="Cari kardus, stasiun, atau fail"
                     placeholder="Cari kardus, stasiun, atau fail..."
                     @focus="handleSearchFocus"
                     @input="showSearchDropdown = true"

@@ -56,7 +56,7 @@ const {
 
 <template>
     <InspectionLayout title="Pengaturan">
-  <div class="custom-scrollbar flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pr-1 lg:gap-5">
+  <div class="custom-scrollbar flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-x-hidden overflow-y-auto lg:gap-5 lg:pr-1">
     <div
       class="flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-[20px] bg-white px-4 py-3.5 shadow-[0_1px_2px_rgba(16,24,40,0.03)] sm:rounded-[24px] sm:px-6 sm:py-4"
     >
@@ -122,10 +122,10 @@ const {
 
         <div class="space-y-4">
           <div>
-            <label class="mb-1.5 flex items-center justify-between text-xs font-medium text-[#6B7280]">
+            <div class="mb-1.5 flex items-center justify-between text-xs font-medium text-[#6B7280]">
               <span>Nama Lengkap</span>
               <Lock :size="12" class="opacity-60" />
-            </label>
+            </div>
             <div
               class="w-full cursor-not-allowed select-none rounded-[16px] border border-[#E6E8EC] bg-[#F5F6F8] px-4 py-3 text-sm font-medium text-[#111827] opacity-85"
             >
@@ -134,10 +134,10 @@ const {
           </div>
 
           <div>
-            <label class="mb-1.5 flex items-center justify-between text-xs font-medium text-[#6B7280]">
+            <div class="mb-1.5 flex items-center justify-between text-xs font-medium text-[#6B7280]">
               <span>Posisi</span>
               <Lock :size="12" class="opacity-60" />
-            </label>
+            </div>
             <div
               class="w-full cursor-not-allowed select-none rounded-[16px] border border-[#E6E8EC] bg-[#F5F6F8] px-4 py-3 text-sm font-medium text-[#111827] opacity-85"
             >
@@ -146,10 +146,10 @@ const {
           </div>
 
           <div>
-            <label class="mb-1.5 flex items-center justify-between text-xs font-medium text-[#6B7280]">
+            <div class="mb-1.5 flex items-center justify-between text-xs font-medium text-[#6B7280]">
               <span>Shift Aktif</span>
               <Lock :size="12" class="opacity-60" />
-            </label>
+            </div>
             <div
               class="w-full cursor-not-allowed select-none rounded-[16px] border border-[#E6E8EC] bg-[#F5F6F8] px-4 py-3 text-sm font-medium text-[#111827] opacity-85"
             >
@@ -247,10 +247,14 @@ const {
 
           <div class="mt-4">
             <div class="mb-1 flex items-center justify-between text-xs">
-              <span class="font-medium text-[#6B7280]">Ambang Batas Peringatan Storage</span>
+              <label for="storage-warn-threshold" class="font-medium text-[#6B7280]">
+                Ambang Batas Peringatan Storage
+              </label>
               <span class="font-bold text-[#111827]">≥ {{ storageWarnThreshold }}%</span>
             </div>
             <input
+              id="storage-warn-threshold"
+              name="storage_warn_threshold"
               v-model.number="storageWarnThreshold"
               type="range"
               min="60"
