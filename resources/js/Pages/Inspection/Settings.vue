@@ -8,10 +8,10 @@ import {
   ArrowUpDown,
   Bell,
   CheckCircle2,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
   HardDrive,
+  Lock,
   RotateCcw,
   Save,
   User,
@@ -24,7 +24,6 @@ const {
   operatorRole,
   activeShift,
   operatorInitials,
-  shiftOptions,
   notifyOnFail,
   notifySound,
   notifyStorageLow,
@@ -59,7 +58,7 @@ const {
     <InspectionLayout title="Pengaturan">
   <div class="custom-scrollbar flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pr-1 lg:gap-5">
     <div
-      class="flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-[24px] bg-white px-5 py-4 shadow-[0_1px_2px_rgba(16,24,40,0.03)] sm:px-6"
+      class="flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-[20px] bg-white px-4 py-3.5 shadow-[0_1px_2px_rgba(16,24,40,0.03)] sm:rounded-[24px] sm:px-6 sm:py-4"
     >
       <div class="min-w-0">
         <span
@@ -72,7 +71,7 @@ const {
         <div v-else>
           <p class="text-sm font-semibold text-[#111827]">Simpan Pengaturan</p>
           <p class="mt-0.5 text-xs text-[#8C93A0]">
-            Berlaku untuk perubahan pada Profil, Notifikasi, dan Penyimpanan Raspi.
+            Berlaku untuk perubahan pada Notifikasi dan Penyimpanan Raspi.
           </p>
         </div>
       </div>
@@ -80,7 +79,7 @@ const {
       <button
         type="button"
         @click="saveSettings"
-        class="flex shrink-0 items-center gap-2 rounded-full bg-[#FF5A1F] px-5 py-2.5 text-xs font-semibold text-white shadow-[0_6px_16px_rgba(255,90,31,0.28)] transition hover:bg-[#EA4D14]"
+        class="flex w-full shrink-0 items-center justify-center gap-2 rounded-full bg-[#FF5A1F] px-5 py-2.5 text-xs font-semibold text-white shadow-[0_6px_16px_rgba(255,90,31,0.28)] transition hover:bg-[#EA4D14] sm:w-auto"
       >
         <Save :size="14" />
         <span>Simpan Perubahan</span>
@@ -89,7 +88,7 @@ const {
 
     <div class="grid shrink-0 grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-5">
     <section
-      class="flex min-h-0 flex-col gap-5 rounded-[26px] bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.03)] sm:p-6 lg:col-span-6"
+      class="flex min-h-0 flex-col gap-5 rounded-[22px] bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,0.03)] sm:rounded-[26px] sm:p-6 lg:col-span-6"
     >
       <div class="custom-scrollbar flex-1 space-y-5 overflow-y-auto pr-1">
         <div class="flex flex-wrap items-center justify-between gap-3">
@@ -123,40 +122,38 @@ const {
 
         <div class="space-y-4">
           <div>
-            <label class="mb-1.5 block text-xs font-medium text-[#6B7280]">Nama Lengkap</label>
-            <input
-              v-model="operatorName"
-              type="text"
-              placeholder="Contoh: Inas Samara"
-              class="w-full rounded-[16px] border border-[#E6E8EC] bg-[#FAFAFB] px-4 py-3 text-sm font-medium text-[#111827] outline-none transition focus:border-[#FF5A1F] focus:bg-white"
-            />
+            <label class="mb-1.5 flex items-center justify-between text-xs font-medium text-[#6B7280]">
+              <span>Nama Lengkap</span>
+              <Lock :size="12" class="opacity-60" />
+            </label>
+            <div
+              class="w-full cursor-not-allowed select-none rounded-[16px] border border-[#E6E8EC] bg-[#F5F6F8] px-4 py-3 text-sm font-medium text-[#111827] opacity-85"
+            >
+              {{ operatorName || '-' }}
+            </div>
           </div>
 
           <div>
-            <label class="mb-1.5 block text-xs font-medium text-[#6B7280]">Posisi</label>
-            <input
-              v-model="operatorRole"
-              type="text"
-              placeholder="Contoh: Carton Vision Line"
-              class="w-full rounded-[16px] border border-[#E6E8EC] bg-[#FAFAFB] px-4 py-3 text-sm font-medium text-[#111827] outline-none transition focus:border-[#FF5A1F] focus:bg-white"
-            />
+            <label class="mb-1.5 flex items-center justify-between text-xs font-medium text-[#6B7280]">
+              <span>Posisi</span>
+              <Lock :size="12" class="opacity-60" />
+            </label>
+            <div
+              class="w-full cursor-not-allowed select-none rounded-[16px] border border-[#E6E8EC] bg-[#F5F6F8] px-4 py-3 text-sm font-medium text-[#111827] opacity-85"
+            >
+              {{ operatorRole || '-' }}
+            </div>
           </div>
 
           <div>
-            <label class="mb-1.5 block text-xs font-medium text-[#6B7280]">Shift Aktif</label>
-            <div class="relative">
-              <select
-                v-model="activeShift"
-                class="no-native-arrow w-full appearance-none rounded-[16px] border border-[#E6E8EC] bg-white bg-none px-4 py-3 pr-10 text-sm font-medium text-[#111827] outline-none transition focus:border-[#FF5A1F]"
-              >
-                <option v-for="shift in shiftOptions" :key="shift" :value="shift">
-                  {{ shift }}
-                </option>
-              </select>
-              <ChevronDown
-                :size="16"
-                class="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-500"
-              />
+            <label class="mb-1.5 flex items-center justify-between text-xs font-medium text-[#6B7280]">
+              <span>Shift Aktif</span>
+              <Lock :size="12" class="opacity-60" />
+            </label>
+            <div
+              class="w-full cursor-not-allowed select-none rounded-[16px] border border-[#E6E8EC] bg-[#F5F6F8] px-4 py-3 text-sm font-medium text-[#111827] opacity-85"
+            >
+              {{ activeShift || '-' }}
             </div>
           </div>
         </div>
@@ -164,7 +161,7 @@ const {
     </section>
 
     <section
-      class="flex min-h-0 flex-col gap-5 rounded-[26px] bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.03)] sm:p-6 lg:col-span-6"
+      class="flex min-h-0 flex-col gap-5 rounded-[22px] bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,0.03)] sm:rounded-[26px] sm:p-6 lg:col-span-6"
     >
       <div class="custom-scrollbar flex-1 space-y-5 overflow-y-auto px-1">
         <div class="flex items-center justify-between">
@@ -396,7 +393,7 @@ const {
     </div>
 
     <section
-      class="flex shrink-0 flex-col rounded-[26px] bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.03)] sm:p-6"
+      class="flex shrink-0 flex-col rounded-[22px] bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,0.03)] sm:rounded-[26px] sm:p-6"
     >
       <div class="flex shrink-0 flex-wrap items-center justify-between gap-3">
         <div>
@@ -421,67 +418,75 @@ const {
         </div>
       </div>
 
-      <div class="mt-4 overflow-x-auto rounded-[20px] border border-[#ECEEF2]">
+      <div class="mt-4 overflow-x-auto rounded-xl border border-[#ECEEF2] bg-white">
         <table class="w-full min-w-[780px] border-collapse text-left text-sm">
           <thead>
-            <tr class="border-b border-[#ECEEF2] bg-[#F5F6F8] text-[11px] font-semibold uppercase tracking-wider text-[#6B7280]">
-              <th class="w-12 px-4 py-3.5 text-center">No</th>
-              <th class="px-4 py-3.5">
+            <tr class="border-b border-[#ECEEF2] bg-[#F5F6F8] text-xs font-medium text-[#6B7280]">
+              <th class="w-12 px-4 py-3.5 text-center font-medium">No</th>
+              <th class="px-4 py-3.5 font-medium">
                 <button
                   type="button"
                   @click="toggleLogSort('changedAt')"
-                  class="inline-flex items-center gap-1 uppercase tracking-wider transition hover:text-[#111827]"
+                  class="inline-flex items-center gap-1.5 font-medium transition hover:text-[#111827]"
                 >
                   <span>Waktu Perubahan</span>
-                  <ArrowUp v-if="logSortState.key === 'changedAt' && logSortState.direction === 'asc'" :size="12" class="text-[#FF5A1F]" />
-                  <ArrowDown v-else-if="logSortState.key === 'changedAt' && logSortState.direction === 'desc'" :size="12" class="text-[#FF5A1F]" />
-                  <ArrowUpDown v-else :size="12" class="opacity-45" />
+                  <ArrowUp v-if="logSortState.key === 'changedAt' && logSortState.direction === 'asc'" :size="13" class="text-[#FF5A1F]" />
+                  <ArrowDown v-else-if="logSortState.key === 'changedAt' && logSortState.direction === 'desc'" :size="13" class="text-[#FF5A1F]" />
+                  <ArrowUpDown v-else :size="13" class="opacity-50" />
                 </button>
               </th>
-              <th class="px-4 py-3.5">
+              <th class="px-4 py-3.5 font-medium">
                 <button
                   type="button"
                   @click="toggleLogSort('actorName')"
-                  class="inline-flex items-center gap-1 uppercase tracking-wider transition hover:text-[#111827]"
+                  class="inline-flex items-center gap-1.5 font-medium transition hover:text-[#111827]"
                 >
                   <span>Diubah Oleh</span>
-                  <ArrowUp v-if="logSortState.key === 'actorName' && logSortState.direction === 'asc'" :size="12" class="text-[#FF5A1F]" />
-                  <ArrowDown v-else-if="logSortState.key === 'actorName' && logSortState.direction === 'desc'" :size="12" class="text-[#FF5A1F]" />
-                  <ArrowUpDown v-else :size="12" class="opacity-45" />
+                  <ArrowUp v-if="logSortState.key === 'actorName' && logSortState.direction === 'asc'" :size="13" class="text-[#FF5A1F]" />
+                  <ArrowDown v-else-if="logSortState.key === 'actorName' && logSortState.direction === 'desc'" :size="13" class="text-[#FF5A1F]" />
+                  <ArrowUpDown v-else :size="13" class="opacity-50" />
                 </button>
               </th>
-              <th class="px-4 py-3.5 text-center">
+              <th class="px-4 py-3.5 text-center font-medium">
                 <button
                   type="button"
                   @click="cycleLogCategoryFilter"
-                  title="Klik untuk filter Kategori (Semua / Notifikasi / Penyimpanan Raspi)"
-                  class="inline-flex items-center justify-center gap-1 uppercase tracking-wider transition hover:text-[#111827]"
+                  title="Klik untuk filter Kategori (Semua / Notifikasi Penyimpanan / Notifikasi Kardus / Notifikasi)"
+                  class="inline-flex items-center justify-center gap-1.5 font-medium transition hover:text-[#111827]"
                 >
                   <span>Kategori</span>
                   <span
                     v-if="logCategoryFilter !== 'ALL'"
                     :class="[
-                      'rounded-full px-1.5 py-0.2 text-[9px] font-bold leading-4',
-                      logCategoryFilter === 'Notifikasi'
+                      'rounded-md px-1.5 py-0.5 text-[10px] font-semibold leading-none',
+                      logCategoryFilter === 'Notifikasi Kardus'
                         ? 'bg-blue-50 text-blue-700'
-                        : 'bg-[#FFF0EA] text-[#FF5A1F]'
+                        : logCategoryFilter === 'Notifikasi Penyimpanan'
+                          ? 'bg-[#FFF0EA] text-[#FF5A1F]'
+                          : 'bg-purple-50 text-purple-700'
                     ]"
                   >
-                    {{ logCategoryFilter === 'Notifikasi' ? 'NOTIF' : 'RASPI' }}
+                    {{
+                      logCategoryFilter === 'Notifikasi Penyimpanan'
+                        ? 'PENYIMPANAN'
+                        : logCategoryFilter === 'Notifikasi Kardus'
+                          ? 'KARDUS'
+                          : 'NOTIFIKASI'
+                    }}
                   </span>
-                  <ArrowUpDown v-else :size="12" class="opacity-45" />
+                  <ArrowUpDown v-else :size="13" class="opacity-50" />
                 </button>
               </th>
-              <th class="px-4 py-3.5">
+              <th class="px-4 py-3.5 font-medium">
                 <button
                   type="button"
                   @click="toggleLogSort('changes')"
-                  class="inline-flex items-center gap-1 uppercase tracking-wider transition hover:text-[#111827]"
+                  class="inline-flex items-center gap-1.5 font-medium transition hover:text-[#111827]"
                 >
                   <span>Detail Perubahan</span>
-                  <ArrowUp v-if="logSortState.key === 'changes' && logSortState.direction === 'asc'" :size="12" class="text-[#FF5A1F]" />
-                  <ArrowDown v-else-if="logSortState.key === 'changes' && logSortState.direction === 'desc'" :size="12" class="text-[#FF5A1F]" />
-                  <ArrowUpDown v-else :size="12" class="opacity-45" />
+                  <ArrowUp v-if="logSortState.key === 'changes' && logSortState.direction === 'asc'" :size="13" class="text-[#FF5A1F]" />
+                  <ArrowDown v-else-if="logSortState.key === 'changes' && logSortState.direction === 'desc'" :size="13" class="text-[#FF5A1F]" />
+                  <ArrowUpDown v-else :size="13" class="opacity-50" />
                 </button>
               </th>
             </tr>
@@ -498,8 +503,8 @@ const {
               </td>
 
               <td class="whitespace-nowrap px-4 py-3.5 text-xs text-[#6B7280]">
-                <p class="font-medium text-slate-700">{{ log.dateLabel }}</p>
-                <p class="text-[11px] text-[#8C93A0]">{{ log.timestamp }}</p>
+                <span class="font-medium text-slate-700">{{ log.dateLabel }}</span>
+                <span class="ml-1.5 text-[11px] text-[#8C93A0]">{{ log.timestamp }}</span>
               </td>
 
               <td class="whitespace-nowrap px-4 py-3.5">
@@ -510,7 +515,7 @@ const {
                     {{ getActorInitials(log.actorName) }}
                   </div>
                   <div class="leading-tight">
-                    <p class="text-xs font-bold text-[#111827]">{{ log.actorName }}</p>
+                    <p class="text-xs font-semibold text-[#111827]">{{ log.actorName }}</p>
                     <p v-if="log.actorRole" class="mt-0.5 text-[11px] text-[#8C93A0]">
                       {{ log.actorRole }}
                     </p>
@@ -521,10 +526,10 @@ const {
               <td class="whitespace-nowrap px-4 py-3.5 text-center">
                 <span
                   :class="[
-                    'inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-bold',
-                    log.category === 'Notifikasi'
+                    'inline-flex items-center rounded-md px-2.5 py-1 text-xs font-medium',
+                    log.category === 'Notifikasi Kardus'
                       ? 'bg-blue-50 text-blue-700'
-                      : log.category === 'Penyimpanan Raspi'
+                      : log.category === 'Notifikasi Penyimpanan'
                         ? 'bg-[#FFF0EA] text-[#FF5A1F]'
                         : 'bg-purple-50 text-purple-700'
                   ]"
@@ -540,12 +545,12 @@ const {
                     :key="`${log.id}-change-${cIdx}`"
                     class="flex flex-wrap items-center gap-1.5 text-xs"
                   >
-                    <span class="font-semibold text-[#111827]">{{ change.label }}:</span>
-                    <span class="rounded-full bg-[#F5F6F8] px-2.5 py-0.5 font-mono text-[11px] text-[#6B7280] line-through">
+                    <span class="font-medium text-[#111827]">{{ change.label }}:</span>
+                    <span class="rounded-md bg-[#F5F6F8] px-2 py-0.5 font-mono text-[11px] text-[#6B7280] line-through">
                       {{ change.before }}
                     </span>
                     <ArrowRight :size="12" class="text-[#9CA3AF]" />
-                    <span class="rounded-full bg-[#FFF0EA] px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[#FF5A1F]">
+                    <span class="rounded-md bg-[#FFF0EA] px-2 py-0.5 font-mono text-[11px] font-medium text-[#FF5A1F]">
                       {{ change.after }}
                     </span>
                   </div>
@@ -578,21 +583,22 @@ const {
           data
         </p>
 
-        <div class="flex flex-wrap items-center gap-1.5">
+        <div class="flex flex-nowrap items-center gap-1 sm:flex-wrap sm:gap-1.5">
           <button
             type="button"
             @click="prevLogPage"
             :disabled="logCurrentPage === 1"
-            class="inline-flex items-center gap-1 rounded-full border border-[#ECEEF2] bg-white px-3 py-1.5 text-xs font-semibold text-[#4B5563] transition hover:bg-[#F5F6F8] hover:text-[#111827] disabled:cursor-not-allowed disabled:opacity-45"
+            aria-label="Halaman sebelumnya"
+            class="inline-flex h-8 w-8 items-center justify-center gap-1 rounded-full border border-[#ECEEF2] bg-white text-xs font-semibold text-[#4B5563] transition hover:bg-[#F5F6F8] hover:text-[#111827] disabled:cursor-not-allowed disabled:opacity-45 sm:h-auto sm:w-auto sm:px-3 sm:py-1.5"
           >
             <ChevronLeft :size="14" />
-            <span>Sebelumnya</span>
+            <span class="hidden sm:inline">Sebelumnya</span>
           </button>
 
           <template v-for="(page, idx) in logVisiblePages" :key="`log-page-${idx}-${page}`">
             <span
               v-if="page === '...'"
-              class="px-1.5 text-xs font-medium text-[#9CA3AF]"
+              class="px-1 text-xs font-medium text-[#9CA3AF] sm:px-1.5"
             >
               ...
             </span>
@@ -601,7 +607,7 @@ const {
               type="button"
               @click="goToLogPage(page)"
               :class="[
-                'flex h-8 min-w-[32px] items-center justify-center rounded-full px-2.5 text-xs font-semibold transition',
+                'flex h-8 min-w-[32px] items-center justify-center rounded-full px-2 text-xs font-semibold transition sm:px-2.5',
                 page === logCurrentPage
                   ? 'bg-[#FF5A1F] text-white shadow-[0_4px_12px_rgba(255,90,31,0.28)]'
                   : 'border border-[#ECEEF2] bg-white text-[#4B5563] hover:bg-[#F5F6F8] hover:text-[#111827]'
@@ -615,9 +621,10 @@ const {
             type="button"
             @click="nextLogPage"
             :disabled="logCurrentPage === logTotalPages"
-            class="inline-flex items-center gap-1 rounded-full border border-[#ECEEF2] bg-white px-3 py-1.5 text-xs font-semibold text-[#4B5563] transition hover:bg-[#F5F6F8] hover:text-[#111827] disabled:cursor-not-allowed disabled:opacity-45"
+            aria-label="Halaman berikutnya"
+            class="inline-flex h-8 w-8 items-center justify-center gap-1 rounded-full border border-[#ECEEF2] bg-white text-xs font-semibold text-[#4B5563] transition hover:bg-[#F5F6F8] hover:text-[#111827] disabled:cursor-not-allowed disabled:opacity-45 sm:h-auto sm:w-auto sm:px-3 sm:py-1.5"
           >
-            <span>Berikutnya</span>
+            <span class="hidden sm:inline">Berikutnya</span>
             <ChevronRight :size="14" />
           </button>
         </div>

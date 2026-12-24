@@ -39,16 +39,7 @@ export function useSettings() {
     const filteredSettingLogs = computed(() => {
         const list = settingLogs.value.filter((log) => {
             if (logCategoryFilter.value === 'ALL') return true;
-            if (logCategoryFilter.value === 'Notifikasi') {
-                return log.category === 'Notifikasi' || log.category === 'Notifikasi & Penyimpanan';
-            }
-            if (logCategoryFilter.value === 'Penyimpanan Raspi') {
-                return (
-                    log.category === 'Penyimpanan Raspi' ||
-                    log.category === 'Notifikasi & Penyimpanan'
-                );
-            }
-            return true;
+            return log.category === logCategoryFilter.value;
         });
 
         const dir = logSortState.direction === 'asc' ? 1 : -1;
@@ -125,7 +116,7 @@ export function useSettings() {
     }
 
     function cycleLogCategoryFilter() {
-        const order = ['ALL', 'Notifikasi', 'Penyimpanan Raspi'];
+        const order = ['ALL', 'Notifikasi Penyimpanan', 'Notifikasi Kardus', 'Notifikasi'];
         const nextIndex = (order.indexOf(logCategoryFilter.value) + 1) % order.length;
         logCategoryFilter.value = order[nextIndex];
         logCurrentPage.value = 1;
@@ -173,7 +164,7 @@ export function useSettings() {
     async function saveSettings() {
         try {
             await persistSettings();
-            showFeedback('Perubahan profil, notifikasi & penyimpanan Raspi berhasil disimpan.');
+            showFeedback('Perubahan notifikasi & penyimpanan Raspi berhasil disimpan.');
         } catch (err) {
             showFeedback(`Gagal simpan: ${err.message}`);
         }

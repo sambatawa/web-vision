@@ -81,6 +81,61 @@ export function useHistory() {
 
     const hasActiveFilters = computed(() => activeFilterCount.value > 0);
 
+    const sparklineSeries = computed(() => {
+        const dayMap = new Map();
+
+        for (const row of dailyPassStats.value || []) {
+            if (!row?.date) continue;
+            const prev = dayMap.get(row.date) || { pass: 0, fail: 0 };
+            prev.pass += Number(row.passCartons ?? 0);
+            dayMap.set(row.date, prev);
+        }
+
+        for (const carton of failCartonLogs.value || []) {
+            const key = String(carton.inspected_at || '').slice(0, 10);
+            if (!key) continue;
+            const prev = dayMap.get(key) || { pass: 0, fail: 0 };
+            prev.fail += 1;
+            dayMap.set(key, prev);
+        }
+
+        const keys = Array.from(dayMap.keys()).sort().slice(-9);
+        const total = keys.map((k) => {
+            const item = dayMap.get(k);
+            return item.pass + item.fail;
+        });
+        const pass = keys.map((k) => dayMap.get(k).pass);
+        const fail = keys.map((k) => dayMap.get(k).fail);
+
+        const lastTotal = total.length >= 1 ? total[total.length - 1] : 0;
+        const prevTotal = total.length >= 2 ? total[total.length - 2] : 0;
+        let totalDeltaPct = 0;
+        if (prevTotal > 0) {
+            totalDeltaPct = Math.round(((lastTotal - prevTotal) / prevTotal) * 100);
+        } else if (lastTotal > 0) {
+            totalDeltaPct = 100;
+        }
+
+        const totalDeltaLabel =
+            totalDeltaPct >= 0 ? `+${totalDeltaPct}%` : `${totalDeltaPct}%`;
+        const totalDeltaTone = totalDeltaPct >= 0 ? 'green' : 'red';
+
+        const failRate =
+            cartonStats.value.totalCartons > 0
+                ? 100 - cartonStats.value.passRate
+                : 0;
+
+        return {
+            total,
+            pass,
+            fail,
+            totalDeltaLabel,
+            totalDeltaTone,
+            passDeltaLabel: `+${cartonStats.value.passRate}%`,
+            failDeltaLabel: `-${failRate}%`,
+        };
+    });
+
     const filteredHistory = computed(() => {
         const list = filteredFailCartons.value.filter((carton) => {
             for (const stNo of [1, 2, 3, 4]) {
@@ -234,6 +289,7 @@ export function useHistory() {
         pageEnd,
         visiblePages,
         dailyPassStats,
+        sparklineSeries,
         summaryStats: cartonStats,
         goToPage,
         prevPage,

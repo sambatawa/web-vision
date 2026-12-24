@@ -14,11 +14,28 @@
             rel="stylesheet"
         />
 
+        <script>
+            (function () {
+                try {
+                    var stored = localStorage.getItem('iv-theme');
+                    var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+                    var isDark = stored ? stored === 'dark' : prefersDark;
+                    if (isDark) {
+                        document.documentElement.classList.add('dark');
+                        document.documentElement.style.colorScheme = 'dark';
+                    } else {
+                        document.documentElement.classList.remove('dark');
+                        document.documentElement.style.colorScheme = 'light';
+                    }
+                } catch (e) {}
+            })();
+        </script>
+
         @routes
         @vite(['resources/js/app.js', "resources/js/Pages/{$page['component']}.vue"])
         @inertiaHead
     </head>
-    <body class="bg-[#F2F3F5] font-sans text-slate-900 antialiased">
+    <body class="bg-[#F2F3F5] font-sans text-[#111827] antialiased dark:bg-[#0D0F14] dark:text-[#F3F4F6]">
         @inertia
     </body>
 </html>

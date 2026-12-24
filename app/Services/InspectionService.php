@@ -116,9 +116,10 @@ class InspectionService
             if (($picked['status'] ?? 'FAIL') === 'PASS') {
                 $today = Carbon::now()->format('Y-m-d');
 
-                InspectionCounter::query()->updateOrCreate(
-                    ['id' => 1],
-                    ['pass_carton_count' => DB::raw('COALESCE(pass_carton_count, 0) + 1')]
+                DB::statement(
+                    'INSERT INTO inspection_counters (id, pass_carton_count, updated_at)
+                     VALUES (1, 1, NOW())
+                     ON DUPLICATE KEY UPDATE pass_carton_count = COALESCE(pass_carton_count, 0) + 1, updated_at = NOW()'
                 );
 
                 DB::statement(
@@ -252,17 +253,49 @@ class InspectionService
                 $stationIdByNo[$stNo] = $station->id;
             }
 
+            $bestDefectByStation = [];
             foreach ($defects as $d) {
-                $stNo = (int) ($d['station_no'] ?? 1);
+                $stNo = max(1, min(4, (int) ($d['station_no'] ?? 1)));
+                $conf = (float) ($d['confidence'] ?? 0.90);
+                if (! isset($bestDefectByStation[$stNo]) || $conf > $bestDefectByStation[$stNo]['confidence']) {
+                    $bestDefectByStation[$stNo] = [
+                        'station_no' => $stNo,
+                        'defect_class' => $d['defect_class'] ?? 'Defect_FAIL',
+                        'confidence' => $conf,
+                    ];
+                }
+            }
 
-                InspectionDefect::query()->create([
-                    'carton_id' => $carton->id,
-                    'station_id' => $stationIdByNo[$stNo],
-                    'station_no' => $stNo,
-                    'defect_class' => $d['defect_class'] ?? 'Defect_FAIL',
-                    'camera' => 'CAM 1',
-                    'confidence' => (float) ($d['confidence'] ?? 0.90),
-                ]);
+            foreach ($bestDefectByStation as $stNo => $d) {
+                $existingDefect = InspectionDefect::query()
+                    ->where('carton_id', $carton->id)
+                    ->where('station_no', $stNo)
+                    ->orderByDesc('confidence')
+                    ->first();
+
+                if ($existingDefect) {
+                    if ($d['confidence'] >= (float) $existingDefect->confidence) {
+                        $existingDefect->station_id = $stationIdByNo[$stNo];
+                        $existingDefect->defect_class = $d['defect_class'];
+                        $existingDefect->camera = 'CAM 1';
+                        $existingDefect->confidence = $d['confidence'];
+                        $existingDefect->save();
+                    }
+                    InspectionDefect::query()
+                        ->where('carton_id', $carton->id)
+                        ->where('station_no', $stNo)
+                        ->where('id', '!=', $existingDefect->id)
+                        ->delete();
+                } else {
+                    InspectionDefect::query()->create([
+                        'carton_id' => $carton->id,
+                        'station_id' => $stationIdByNo[$stNo],
+                        'station_no' => $stNo,
+                        'defect_class' => $d['defect_class'],
+                        'camera' => 'CAM 1',
+                        'confidence' => $d['confidence'],
+                    ]);
+                }
             }
 
             $carton->load(['stations', 'defects']);
@@ -279,9 +312,9 @@ class InspectionService
         $previous = InspectionSetting::query()->find(1);
 
         $nextValues = [
-            'operator_name' => $data['operatorName'] ?? 'Inas Samara',
-            'operator_role' => $data['operatorRole'] ?? 'Carton Vision Line',
-            'active_shift' => $data['activeShift'] ?? 'Shift 1 (07:00 - 15:00)',
+            'operator_name' => $previous?->operator_name ?? ($data['operatorName'] ?? 'Inas Samara'),
+            'operator_role' => $previous?->operator_role ?? ($data['operatorRole'] ?? 'Carton Vision Line'),
+            'active_shift' => $previous?->active_shift ?? ($data['activeShift'] ?? 'Shift 1 (07:00 - 15:00)'),
             'notify_on_fail' => (bool) ($data['notifyOnFail'] ?? true),
             'notify_sound' => (bool) ($data['notifySound'] ?? true),
             'notify_storage_low' => (bool) ($data['notifyStorageLow'] ?? true),
@@ -296,7 +329,7 @@ class InspectionService
 
         if ($previous) {
             if ((bool) $previous->notify_storage_low !== $nextValues['notify_storage_low']) {
-                $hasNotifChange = true;
+                $hasStorageChange = true;
                 $changes[] = [
                     'field' => 'notify_storage_low',
                     'label' => 'Notifikasi Storage Lokal Raspi Habis',
@@ -367,8 +400,8 @@ class InspectionService
 
         if (count($changes) > 0) {
             $category = ($hasNotifChange && $hasStorageChange)
-                ? 'Notifikasi & Penyimpanan'
-                : ($hasNotifChange ? 'Notifikasi' : 'Penyimpanan Raspi');
+                ? 'Notifikasi'
+                : ($hasNotifChange ? 'Notifikasi Kardus' : 'Notifikasi Penyimpanan');
 
             $actorName = trim((string) ($authUserName ?: $nextValues['operator_name'] ?: 'Operator'));
             $actorRole = trim((string) ($nextValues['operator_role'] ?: 'Carton Vision Line'));

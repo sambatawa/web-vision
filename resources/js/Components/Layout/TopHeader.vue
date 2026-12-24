@@ -8,9 +8,12 @@ import {
     CheckCircle2,
     X,
     ArrowRight,
+    Sun,
+    Moon,
 } from 'lucide-vue-next';
 import { useInspectionData } from '../../composables/useInspectionData';
 import { useNavigation } from '../../composables/useNavigation';
+import { useTheme } from '../../composables/useTheme';
 
 const {
     searchQuery,
@@ -26,6 +29,7 @@ const {
 } = useInspectionData();
 
 const { activeNav, currentNavMeta, logoutNotice, navigateTo } = useNavigation();
+const { isDark, toggleTheme } = useTheme();
 
 const showNotifMenu = ref(false);
 const showSearchDropdown = ref(false);
@@ -97,12 +101,12 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-    <header class="relative z-20 flex shrink-0 flex-wrap items-center justify-between gap-4 rounded-[24px] bg-white px-5 py-3.5 shadow-[0_1px_2px_rgba(16,24,40,0.03)] sm:px-7">
-        <div class="min-w-0">
-            <span class="font-normal text-[#9CA3AF] tracking-tight text-xl sm:text-2xl">{{ currentNavMeta.subtitle }}</span>
+    <header class="relative z-40 flex shrink-0 flex-nowrap items-center justify-between gap-2 rounded-[20px] bg-white px-3.5 py-2.5 shadow-[0_1px_2px_rgba(16,24,40,0.03)] sm:gap-4 sm:rounded-[24px] sm:px-7 sm:py-3.5">
+        <div class="min-w-0 flex-1">
+            <span class="block truncate text-sm font-medium tracking-tight text-[#9CA3AF] sm:text-2xl sm:font-normal">{{ currentNavMeta.subtitle }}</span>
         </div>
 
-        <div class="flex items-center gap-3 sm:gap-4">
+        <div class="flex shrink-0 items-center gap-2 sm:gap-4">
             <Transition name="iv-tab" mode="out-in">
                 <button
                     v-if="lastScanNotice || logoutNotice"
@@ -159,7 +163,7 @@ onBeforeUnmount(() => {
                 <Transition name="iv-dropdown">
                     <div
                         v-if="showSearchDropdown && hasSearchQuery"
-                        class="absolute right-0 top-12 z-40 w-80 overflow-hidden rounded-[22px] border border-[#ECEEF2] bg-white p-3 shadow-xl sm:w-96"
+                        class="absolute right-0 top-12 z-50 w-80 overflow-hidden rounded-[22px] border border-[#ECEEF2] bg-white p-3 shadow-xl sm:w-96"
                     >
                         <div class="flex items-center justify-between border-b border-[#ECEEF2] px-1.5 pb-2">
                             <p class="text-xs font-semibold text-[#111827]">
@@ -236,6 +240,17 @@ onBeforeUnmount(() => {
                 </Transition>
             </div>
 
+            <button
+                type="button"
+                @click="toggleTheme"
+                :title="isDark ? 'Ganti ke Light Mode' : 'Ganti ke Dark Mode'"
+                :aria-label="isDark ? 'Ganti ke Light Mode' : 'Ganti ke Dark Mode'"
+                class="flex h-9 w-9 items-center justify-center rounded-full border border-[#ECEEF2] bg-white text-[#4B5563] transition hover:bg-[#F5F6F8] hover:text-[#111827] dark:border-[#262D3D] dark:bg-[#1E2430] dark:text-[#FBBF24] dark:hover:bg-[#252C3B] sm:h-10 sm:w-10"
+            >
+                <Sun v-if="isDark" :size="17" :stroke-width="1.9" />
+                <Moon v-else :size="17" :stroke-width="1.9" />
+            </button>
+
             <div ref="notifContainerRef" class="relative">
                 <button
                     @click="
@@ -243,9 +258,9 @@ onBeforeUnmount(() => {
                         showSearchDropdown = false;
                     "
                     aria-label="Notifikasi"
-                    class="relative flex h-10 w-10 items-center justify-center rounded-full border border-[#ECEEF2] bg-white text-slate-700 transition hover:bg-slate-50"
+                    class="relative flex h-9 w-9 items-center justify-center rounded-full border border-[#ECEEF2] bg-white text-slate-700 transition hover:bg-slate-50 sm:h-10 sm:w-10"
                 >
-                    <Bell :size="18" :stroke-width="1.9" />
+                    <Bell :size="17" :stroke-width="1.9" />
                     <span
                         v-if="notifications.length > 0"
                         class="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#FF5A1F] px-1 text-[10px] font-bold text-white ring-2 ring-white"
@@ -257,7 +272,7 @@ onBeforeUnmount(() => {
                 <Transition name="iv-dropdown">
                     <div
                         v-if="showNotifMenu"
-                        class="absolute right-0 top-12 z-40 w-80 rounded-[22px] border border-[#ECEEF2] bg-white p-4 shadow-xl sm:w-96"
+                        class="fixed left-3 right-3 top-[70px] z-50 w-auto rounded-[22px] border border-[#ECEEF2] bg-white p-4 shadow-xl sm:absolute sm:left-auto sm:right-0 sm:top-12 sm:w-96"
                     >
                     <div class="flex items-center justify-between border-b border-[#ECEEF2] pb-2.5">
                         <p class="text-sm font-semibold text-[#111827]">Notifikasi Sistem</p>
@@ -322,9 +337,9 @@ onBeforeUnmount(() => {
             <button
                 @click="navigateTo('settings')"
                 aria-label="Pengaturan Profil"
-                class="flex items-center gap-3 border-l border-[#ECEEF2] pl-3 text-left transition hover:opacity-85 sm:pl-4"
+                class="flex items-center gap-2.5 border-l border-[#ECEEF2] pl-2 text-left transition hover:opacity-85 sm:gap-3 sm:pl-4"
             >
-                <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#FFE8DE] to-[#FFD2BF] text-sm font-bold text-[#E04914]">
+                <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#FFE8DE] to-[#FFD2BF] text-xs font-bold text-[#E04914] sm:h-10 sm:w-10 sm:text-sm">
                     {{ operatorInitials }}
                 </div>
                 <div class="hidden leading-tight md:block">

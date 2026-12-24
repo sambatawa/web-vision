@@ -106,6 +106,8 @@ function resolveDefectKey(defect) {
     return null;
 }
 
+const MIN_YEAR = 2024;
+
 export function useInspectionTrend(props) {
     const granularity = ref('daily');
     const now = new Date();
@@ -123,35 +125,25 @@ export function useInspectionTrend(props) {
     const monthOptions = MONTH_LONG_ID.map((label, index) => ({ value: index, label }));
 
     const availableYears = computed(() => {
-        const currentYear = new Date().getFullYear();
-        let minYear = Math.min(currentYear - 2, selectedYear.value);
-
-        for (const rec of props.records || []) {
-            const dt = parseDateValue(rec?.inspected_at || rec?.date_label);
-            if (!dt) continue;
-            const y = dt.getFullYear();
-            if (y < minYear) minYear = y;
-        }
-        for (const st of props.dailyPassStats || []) {
-            const dt = parseDateValue(st?.date);
-            if (!dt) continue;
-            const y = dt.getFullYear();
-            if (y < minYear) minYear = y;
-        }
-
+        const currentYear = Math.max(MIN_YEAR, new Date().getFullYear());
         const years = [];
-        for (let y = minYear; y <= currentYear; y++) {
+        for (let y = MIN_YEAR; y <= currentYear; y++) {
             years.push(y);
         }
         return years;
     });
 
+    const canGoPrevMonth = computed(() => {
+        return selectedYear.value > MIN_YEAR || selectedMonth.value > 0;
+    });
+
     const canGoNextMonth = computed(() => {
-        const currentYear = new Date().getFullYear();
+        const currentYear = Math.max(MIN_YEAR, new Date().getFullYear());
         return selectedYear.value < currentYear || selectedMonth.value < 11;
     });
 
     function prevMonth() {
+        if (!canGoPrevMonth.value) return;
         hoveredIndex.value = null;
         if (selectedMonth.value === 0) {
             selectedMonth.value = 11;
@@ -201,8 +193,8 @@ export function useInspectionTrend(props) {
         }
     });
 
-    const PAD = { top: 18, right: 20, bottom: 34, left: 40 };
-    const svgHeight = 235;
+    const PAD = { top: 18, right: 20, bottom: 34, left: 42 };
+    const svgHeight = 290;
     const svgWidth = computed(() => Math.max(320, Math.round(containerWidth.value)));
     const plotWidth = computed(() => Math.max(120, svgWidth.value - PAD.left - PAD.right));
     const plotHeight = svgHeight - PAD.top - PAD.bottom;
@@ -293,12 +285,8 @@ export function useInspectionTrend(props) {
                 if (b) b.normal += n.count;
             }
         } else {
-            const maxYear = anchor.getFullYear();
-            let minYear = maxYear - 4;
-            for (const d of allDates) {
-                if (d.getFullYear() < minYear) minYear = d.getFullYear();
-            }
-            for (let y = minYear; y <= maxYear; y++) {
+            const maxYear = Math.max(MIN_YEAR, new Date().getFullYear());
+            for (let y = MIN_YEAR; y <= maxYear; y++) {
                 const key = String(y);
                 buckets.set(key, createEmptyBucket(key, key, `Tahun ${key}`));
             }
@@ -336,16 +324,15 @@ export function useInspectionTrend(props) {
                 }
             }
         }
-        if (peak <= 4) return 4;
-        if (peak <= 8) return 8;
-        return Math.ceil(peak / 4) * 4;
+        if (peak <= 200) return 200;
+        return Math.ceil(peak / 20) * 20;
     });
 
     const yTicks = computed(() => {
         const maxVal = yMax.value;
+        const step = maxVal <= 200 ? 20 : Math.ceil(maxVal / 10 / 20) * 20;
         const ticks = [];
-        for (let i = 0; i <= 4; i++) {
-            const val = Math.round((maxVal / 4) * i);
+        for (let val = 0; val <= maxVal; val += step) {
             const y = PAD.top + plotHeight - (val / maxVal) * plotHeight;
             ticks.push({ val, y });
         }
@@ -483,6 +470,7 @@ export function useInspectionTrend(props) {
         selectedMonth,
         monthOptions,
         availableYears,
+        canGoPrevMonth,
         canGoNextMonth,
         prevMonth,
         nextMonth,

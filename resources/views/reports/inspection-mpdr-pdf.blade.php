@@ -470,8 +470,6 @@
         <thead>
             <tr>
                 <th>Dibuat Oleh</th>
-                <th>Diperiksa Oleh</th>
-                <th>Disetujui Oleh</th>
             </tr>
         </thead>
         <tbody>
@@ -479,14 +477,6 @@
                 <td>
                     <div class="sig-name">{{ $operatorName }}</div>
                     <div class="sig-role">{{ $operatorRole }}</div>
-                </td>
-                <td>
-                    <div class="sig-name">QC / Line Leader</div>
-                    <div class="sig-role">Quality Control</div>
-                </td>
-                <td>
-                    <div class="sig-name">Production Supervisor</div>
-                    <div class="sig-role">Plant Operations</div>
                 </td>
             </tr>
         </tbody>
