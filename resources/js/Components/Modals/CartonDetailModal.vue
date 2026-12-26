@@ -1,14 +1,17 @@
 <script setup>
-import { ref, computed, watch } from 'vue';
+import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue';
 import {
     Camera,
     CameraOff,
     FolderOpen,
-    ExternalLink,
     X,
 } from 'lucide-vue-next';
 import ZoomableImageViewer from '@/Components/Common/ZoomableImageViewer.vue';
 import ZoomImageModal from '@/Components/Modals/ZoomImageModal.vue';
+import { useLocale } from '@/composables/useLocale';
+import { pickDefaultStation } from '@/utils/stationHelpers';
+
+const { t, formatDateLabel } = useLocale();
 
 const props = defineProps({
     carton: {
@@ -17,17 +20,11 @@ const props = defineProps({
     },
 });
 
-const emit = defineEmits(['close', 'open-dashboard']);
+const emit = defineEmits(['close']);
 
 const selectedStationNo = ref(1);
 const brokenCam1 = ref(false);
 const fullscreenOpen = ref(false);
-
-function pickDefaultStation(carton) {
-    if (!carton || !Array.isArray(carton.stations) || carton.stations.length === 0) return 1;
-    const firstFail = carton.stations.find((s) => s.status === 'FAIL');
-    return firstFail ? firstFail.station_no : carton.stations[0].station_no;
-}
 
 watch(
     () => props.carton?.id,
@@ -57,6 +54,22 @@ const activeStation = computed(() => {
         null
     );
 });
+
+function handleKeydown(event) {
+    if (!props.carton || fullscreenOpen.value) return;
+    if (event.key === 'Escape') {
+        event.preventDefault();
+        emit('close');
+    }
+}
+
+onMounted(() => {
+    window.addEventListener('keydown', handleKeydown);
+});
+
+onBeforeUnmount(() => {
+    window.removeEventListener('keydown', handleKeydown);
+});
 </script>
 
 <template>
@@ -70,14 +83,14 @@ const activeStation = computed(() => {
                 <button
                     type="button"
                     @click="emit('close')"
-                    aria-label="Tutup detail"
+                    :aria-label="t('modals.closeDetailAria')"
                     class="absolute right-3 top-3 z-30 flex h-9 w-9 items-center justify-center rounded-full bg-[#18181B] text-white shadow-[0_8px_20px_rgba(0,0,0,0.28)] ring-2 ring-white transition hover:bg-[#27272A] dark:bg-[#252C3B] dark:ring-[#161A22] dark:hover:bg-[#333D52] sm:-right-2.5 sm:-top-2.5"
                 >
                     <X :size="16" :stroke-width="2.2" />
                 </button>
 
                 <div
-                    class="custom-scrollbar relative grid max-h-[88dvh] w-full grid-cols-1 overflow-y-auto rounded-[24px] bg-white shadow-2xl dark:bg-[#161A22] sm:rounded-[28px] lg:max-h-[88vh] lg:grid-cols-12 lg:overflow-hidden"
+                    class="custom-scrollbar relative grid max-h-[88dvh] w-full grid-cols-1 overflow-y-auto rounded-xl bg-white shadow-2xl dark:bg-[#161A22] lg:max-h-[88vh] lg:grid-cols-12 lg:overflow-hidden"
                 >
                     <div
                         class="relative flex min-h-0 flex-col justify-between bg-[#FFF0EA] p-5 dark:bg-[#231814] sm:p-7 lg:col-span-5"
@@ -96,7 +109,7 @@ const activeStation = computed(() => {
 
                         <div class="custom-scrollbar relative z-10 flex-1 overflow-y-auto pr-1">
                             <p class="text-xs font-medium text-[#FF5A1F]">
-                                Detail Kardus
+                                {{ t('modals.cartonDetail') }}
                             </p>
 
                             <div class="mt-1 flex flex-wrap items-center gap-2">
@@ -111,12 +124,12 @@ const activeStation = computed(() => {
                             </div>
 
                             <p class="mt-1.5 text-xs text-[#6B7280]">
-                                {{ carton.date_label }} - {{ carton.timestamp }} ({{ carton.inference_ms }} ms)
+                                {{ formatDateLabel(carton.inspected_at || carton.date_label, carton.date_label) }} - {{ carton.timestamp }} ({{ carton.inference_ms }} ms)
                             </p>
 
                             <div class="mt-5 space-y-2">
                                 <p class="text-xs font-semibold text-[#4B5563]">
-                                    Temuan
+                                    {{ t('modals.findings') }}
                                 </p>
                                 <button
                                     v-for="(defect, idx) in carton.defects"
@@ -127,7 +140,7 @@ const activeStation = computed(() => {
                                         'flex w-full items-center justify-between gap-3 rounded-2xl border px-3.5 py-2.5 text-left transition',
                                         selectedStationNo === defect.station_no
                                             ? 'border-[#FF5A1F] bg-white shadow-[0_6px_16px_rgba(255,90,31,0.12)] dark:bg-[#161A22]'
-                                            : 'border-black/5 bg-white/75 hover:bg-white dark:border-white/10 dark:bg-[#161A22]/75 dark:hover:bg-[#161A22]',
+                                            : 'border-black/5 bg-white/75 hover:bg-white dark:border-white/10 dark:bg-[#161A22]/75',
                                     ]"
                                 >
                                     <div class="min-w-0">
@@ -135,7 +148,7 @@ const activeStation = computed(() => {
                                             {{ defect.defect_class }}
                                         </p>
                                         <p class="mt-0.5 text-[11px] text-[#6B7280]">
-                                            Station {{ defect.station_no }} - {{ defect.camera }}
+                                            ST{{ defect.station_no }} - {{ defect.camera }}
                                         </p>
                                     </div>
                                     <span
@@ -146,24 +159,6 @@ const activeStation = computed(() => {
                                 </button>
                             </div>
                         </div>
-
-                        <div class="relative z-10 mt-5 flex flex-wrap items-center gap-2.5 border-t border-black/10 pt-4 dark:border-white/10">
-                            <button
-                                type="button"
-                                @click="emit('open-dashboard', carton.id)"
-                                class="flex flex-1 items-center justify-center gap-2 rounded-full bg-[#111827] px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-[#FF5A1F]"
-                            >
-                                <ExternalLink :size="14" />
-                                <span>Buka di Dashboard</span>
-                            </button>
-                            <button
-                                type="button"
-                                @click="emit('close')"
-                                class="rounded-full border border-black/10 bg-white/80 px-4 py-2.5 text-xs font-semibold text-[#4B5563] transition hover:bg-white hover:text-[#111827] dark:border-white/10 dark:bg-[#161A22]"
-                            >
-                                Tutup
-                            </button>
-                        </div>
                     </div>
 
                     <div
@@ -172,7 +167,7 @@ const activeStation = computed(() => {
                         <div v-if="carton.stations && carton.stations.length > 0" class="flex flex-1 flex-col gap-3.5">
                             <div class="flex flex-wrap items-center justify-between gap-2">
                                 <p class="text-xs font-semibold text-[#4B5563]">
-                                    Foto per Station
+                                    {{ t('modals.photoPerStation') }}
                                 </p>
                                 <div class="flex flex-wrap items-center gap-1.5">
                                     <button
@@ -187,7 +182,7 @@ const activeStation = computed(() => {
                                                 : 'bg-[#F5F6F8] text-[#4B5563] hover:bg-[#ECEEF2] hover:text-[#111827]',
                                         ]"
                                     >
-                                        <span>ST {{ st.station_no }}</span>
+                                        <span>ST{{ st.station_no }}</span>
                                         <span
                                             v-if="st.status"
                                             :class="[
@@ -228,7 +223,7 @@ const activeStation = computed(() => {
                                             {{ activeStation.station_name }} - Kamera 1
                                         </p>
                                         <p class="mt-0.5 text-[11px] text-slate-400">
-                                            Preview fallback path gambar
+                                            {{ t('modals.fallbackPreview') }}
                                         </p>
                                     </div>
                                 </template>
@@ -238,7 +233,7 @@ const activeStation = computed(() => {
                                 >
                                     <CameraOff :size="22" class="mb-1.5 text-slate-500" />
                                     <p class="text-xs font-semibold text-slate-300">
-                                        Kamera 1 Tidak Aktif
+                                        {{ t('modals.cameraInactive') }}
                                     </p>
                                 </div>
 
@@ -254,7 +249,7 @@ const activeStation = computed(() => {
                                 >
                                     <FolderOpen :size="12" class="shrink-0 text-[#FF5A1F]" />
                                     <span class="truncate">
-                                        {{ activeStation.cam1_image_path || 'Belum ada path Kamera 1' }}
+                                        {{ activeStation.cam1_image_path || t('modals.noPathCamera1') }}
                                     </span>
                                 </div>
                             </div>

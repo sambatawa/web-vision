@@ -1,19 +1,14 @@
 import { ref, reactive, computed, watch } from 'vue';
 import { useInspectionData } from './useInspectionData';
+import { useLocale } from './useLocale';
+import { showAlertModal } from './useAlertModal';
 
 const LOGS_PER_PAGE = 15;
-
-export const shiftOptions = [
-    'Shift 1 (07:00 - 15:00)',
-    'Shift 2 (15:00 - 23:00)',
-    'Shift 3 (23:00 - 07:00)',
-];
 
 export function useSettings() {
     const {
         operatorName,
         operatorRole,
-        activeShift,
         operatorInitials,
         notifyOnFail,
         notifySound,
@@ -26,12 +21,13 @@ export function useSettings() {
         persistSettings,
     } = useInspectionData();
 
+    const { t } = useLocale();
     const savedFeedback = ref('');
     const logCategoryFilter = ref('ALL');
     const logCurrentPage = ref(1);
     const logSortState = reactive({
-        key: 'changedAt',
-        direction: 'desc',
+        key: null,
+        direction: null,
     });
 
     const hasActiveLogFilters = computed(() => logCategoryFilter.value !== 'ALL');
@@ -42,12 +38,13 @@ export function useSettings() {
             return log.category === logCategoryFilter.value;
         });
 
-        const dir = logSortState.direction === 'asc' ? 1 : -1;
+        const activeKey = logSortState.key || 'changedAt';
+        const dir = (logSortState.direction || 'desc') === 'asc' ? 1 : -1;
         return [...list].sort((a, b) => {
-            if (logSortState.key === 'actorName') {
+            if (activeKey === 'actorName') {
                 return String(a.actorName || '').localeCompare(String(b.actorName || '')) * dir;
             }
-            if (logSortState.key === 'changes') {
+            if (activeKey === 'changes') {
                 return ((a.changes?.length || 0) - (b.changes?.length || 0)) * dir;
             }
             const timeA = Date.parse(a.changedAt || '') || 0;
@@ -83,34 +80,18 @@ export function useSettings() {
         return Math.min(logCurrentPage.value * LOGS_PER_PAGE, logTotalItems.value);
     });
 
-    const logVisiblePages = computed(() => {
-        const total = logTotalPages.value;
-        const current = logCurrentPage.value;
-
-        if (total <= 7) {
-            return Array.from({ length: total }, (_, i) => i + 1);
-        }
-
-        const pages = [1];
-        const start = Math.max(2, current - 1);
-        const end = Math.min(total - 1, current + 1);
-
-        if (start > 2) pages.push('...');
-        for (let p = start; p <= end; p += 1) {
-            pages.push(p);
-        }
-        if (end < total - 1) pages.push('...');
-        pages.push(total);
-
-        return pages;
-    });
-
     function toggleLogSort(key) {
-        if (logSortState.key === key) {
-            logSortState.direction = logSortState.direction === 'asc' ? 'desc' : 'asc';
-        } else {
+        const firstDir = key === 'actorName' ? 'asc' : 'desc';
+        const secondDir = firstDir === 'asc' ? 'desc' : 'asc';
+
+        if (logSortState.key !== key) {
             logSortState.key = key;
-            logSortState.direction = key === 'actorName' ? 'asc' : 'desc';
+            logSortState.direction = firstDir;
+        } else if (logSortState.direction === firstDir) {
+            logSortState.direction = secondDir;
+        } else {
+            logSortState.key = null;
+            logSortState.direction = null;
         }
         logCurrentPage.value = 1;
     }
@@ -144,42 +125,27 @@ export function useSettings() {
         }
     }
 
-    function getActorInitials(name) {
-        const parts = String(name || 'OP')
-            .trim()
-            .split(/\s+/)
-            .filter(Boolean);
-        if (parts.length === 0) return 'OP';
-        if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-        return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
-    }
-
-    function showFeedback(message) {
-        savedFeedback.value = message;
-        setTimeout(() => {
-            savedFeedback.value = '';
-        }, 2800);
-    }
-
     async function saveSettings() {
         try {
             await persistSettings();
-            showFeedback('Perubahan notifikasi & penyimpanan Raspi berhasil disimpan.');
+            showAlertModal({
+                variant: 'success',
+                title: t('alerts.settingsSavedTitle'),
+                message: t('settings.savedFeedback'),
+            });
         } catch (err) {
-            showFeedback(`Gagal simpan: ${err.message}`);
+            showAlertModal({
+                variant: 'error',
+                title: t('alerts.settingsErrorTitle'),
+                message: err?.message || t('settings.saveChanges'),
+            });
         }
-    }
-
-    function applyStoragePreset(usedGb) {
-        storageUsedGb.value = usedGb;
     }
 
     return {
         operatorName,
         operatorRole,
-        activeShift,
         operatorInitials,
-        shiftOptions,
         notifyOnFail,
         notifySound,
         notifyStorageLow,
@@ -199,9 +165,7 @@ export function useSettings() {
         logTotalPages,
         logPageStart,
         logPageEnd,
-        logVisiblePages,
         savedFeedback,
-        getActorInitials,
         toggleLogSort,
         cycleLogCategoryFilter,
         resetLogFilters,
@@ -209,6 +173,5 @@ export function useSettings() {
         prevLogPage,
         nextLogPage,
         saveSettings,
-        applyStoragePreset,
     };
 }

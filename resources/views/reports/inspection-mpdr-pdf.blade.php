@@ -4,6 +4,31 @@
     <meta charset="UTF-8">
     <title>Inspection Vision - Riwayat Inspeksi {{ $periodLabel }}</title>
     <style>
+        @font-face {
+            font-family: 'Calibri';
+            font-style: normal;
+            font-weight: 400;
+            src: url('{{ str_replace('\\', '/', storage_path('fonts/calibri.ttf')) }}') format('truetype');
+        }
+        @font-face {
+            font-family: 'Calibri';
+            font-style: normal;
+            font-weight: 700;
+            src: url('{{ str_replace('\\', '/', storage_path('fonts/calibrib.ttf')) }}') format('truetype');
+        }
+        @font-face {
+            font-family: 'Calibri';
+            font-style: italic;
+            font-weight: 400;
+            src: url('{{ str_replace('\\', '/', storage_path('fonts/calibrii.ttf')) }}') format('truetype');
+        }
+        @font-face {
+            font-family: 'Calibri';
+            font-style: italic;
+            font-weight: 700;
+            src: url('{{ str_replace('\\', '/', storage_path('fonts/calibriz.ttf')) }}') format('truetype');
+        }
+
         @page {
             size: A4 portrait;
             margin: 10mm 10mm 14mm 10mm;
@@ -14,12 +39,12 @@
         }
 
         body {
-            font-family: DejaVu Sans, Arial, Helvetica, sans-serif;
-            font-size: 8px;
+            font-family: 'Calibri', 'DejaVu Sans', Arial, sans-serif;
+            font-size: 9pt;
             color: #111827;
             margin: 0;
             padding: 0;
-            line-height: 1.3;
+            line-height: 1.35;
         }
 
         .mpdr-header {
@@ -128,15 +153,41 @@
         .info-bar {
             width: 100%;
             border-collapse: collapse;
-            margin-bottom: 10px;
+            margin-bottom: 8px;
         }
 
         .info-bar td {
-            border: 1px solid #D1D5DB;
-            padding: 6px 9px;
-            width: 25%;
-            background-color: #F9FAFB;
+            border: 1px solid #1F2937;
+            padding: 6px 10px;
+            width: 33.33%;
+            background-color: #FAFAFB;
             vertical-align: top;
+        }
+
+        .dist-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 10px;
+        }
+
+        .dist-table th {
+            border: 1px solid #1F2937;
+            background-color: #F3F4F6;
+            color: #111827;
+            font-size: 7.5pt;
+            font-weight: 700;
+            text-align: center;
+            padding: 4.5px 6px;
+        }
+
+        .dist-table td {
+            border: 1px solid #1F2937;
+            background-color: #FFFFFF;
+            color: #111827;
+            font-size: 9pt;
+            font-weight: 700;
+            text-align: center;
+            padding: 5px 6px;
         }
 
         .kpi-label {
@@ -169,15 +220,12 @@
         }
 
         .section-heading {
-            font-size: 9px;
+            font-size: 8.5pt;
             font-weight: 700;
             text-transform: uppercase;
-            letter-spacing: 0.5px;
+            letter-spacing: 0.4px;
             color: #111827;
-            background-color: #F3F4F6;
-            border: 1px solid #1F2937;
-            border-bottom: none;
-            padding: 5px 8px;
+            padding: 0 0 4px 0;
         }
 
         .data-table {
@@ -231,33 +279,23 @@
         }
 
         .mono {
-            font-family: DejaVu Sans Mono, monospace;
+            font-family: 'Calibri', 'DejaVu Sans', Arial, sans-serif;
             font-weight: 700;
         }
 
-        .badge {
-            display: inline-block;
-            padding: 1px 4px;
-            border-radius: 8px;
-            font-size: 6.5px;
-            font-weight: 700;
-            text-transform: uppercase;
-        }
-
-        .badge-fail {
-            background-color: #FFF0EA;
+        .cell-fail {
+            background-color: #FFF0EA !important;
             color: #EA4D14;
-            border: 0.5px solid #FDBA9B;
+            font-weight: 700;
         }
 
-        .badge-pass {
-            background-color: #ECFDF5;
+        .cell-pass {
+            background-color: #ECFDF5 !important;
             color: #047857;
-            border: 0.5px solid #A7F3D0;
+            font-weight: 700;
         }
 
-        .badge-none {
-            background-color: #F3F4F6;
+        .cell-none {
             color: #6B7280;
         }
 
@@ -268,47 +306,40 @@
             font-style: italic;
         }
 
-        .approval-table {
+        .signature-wrap {
             width: 100%;
-            border-collapse: collapse;
+            margin-top: 18px;
             page-break-inside: avoid;
-            margin-top: 6px;
         }
 
-        .approval-table th {
-            border: 1px solid #1F2937;
-            background-color: #F3F4F6;
+        .signature-block {
+            width: 210px;
+            margin-left: auto;
+            text-align: center;
+            font-size: 9pt;
             color: #111827;
-            font-size: 8px;
-            font-weight: 700;
-            text-transform: uppercase;
-            padding: 5px;
-            width: 33.33%;
-            text-align: center;
         }
 
-        .approval-table td {
-            border: 1px solid #1F2937;
-            text-align: center;
-            vertical-align: bottom;
-            height: 52px;
-            padding: 6px 8px;
-            font-size: 8px;
+        .sig-heading {
+            font-size: 8.5pt;
+            color: #374151;
+            margin-bottom: 46px;
         }
 
         .sig-name {
+            font-size: 9pt;
             font-weight: 700;
             color: #111827;
-            border-top: 1px solid #9CA3AF;
-            padding-top: 3px;
+            border-bottom: 1px solid #1F2937;
+            padding-bottom: 2px;
             display: inline-block;
-            min-width: 130px;
+            min-width: 160px;
         }
 
         .sig-role {
-            font-size: 7px;
-            color: #6B7280;
-            margin-top: 1px;
+            font-size: 8pt;
+            color: #4B5563;
+            margin-top: 3px;
         }
 
         .page-footer {
@@ -328,7 +359,7 @@
         }
 
         .page-number:after {
-            content: "Halaman " counter(page);
+            content: counter(page);
         }
     </style>
 </head>
@@ -336,7 +367,7 @@
     <div class="page-footer">
         <table class="page-footer-table">
             <tr>
-                <td>Inspection Vision System • Riwayat Inspeksi ({{ $periodLabel }})</td>
+                <td>Inspection Vision System - Riwayat Inspeksi ({{ $periodLabel }})</td>
                 <td class="text-right"><span class="page-number"></span></td>
             </tr>
         </table>
@@ -365,8 +396,8 @@
                         <td class="meta-value">{{ $periodLabel }}</td>
                     </tr>
                     <tr>
-                        <td class="meta-label">Shift / Line</td>
-                        <td class="meta-value">{{ $shift }}</td>
+                        <td class="meta-label">Operator</td>
+                        <td class="meta-value">{{ $operatorName }}</td>
                     </tr>
                     <tr>
                         <td class="meta-label">Dicetak</td>
@@ -387,40 +418,53 @@
             <td>
                 <div class="kpi-label">Kardus PASS</div>
                 <div class="kpi-value pass">{{ $summary['passCartons'] }} <span style="font-size: 8.5px; font-weight: 500; color: #059669;">({{ $summary['passRate'] }}%)</span></div>
-                <div class="kpi-sub">Lolos seluruh station</div>
+                <div class="kpi-sub">Lolos seluruh stasiun</div>
             </td>
             <td>
                 <div class="kpi-label">Kardus FAIL</div>
                 <div class="kpi-value fail">{{ $summary['failCartons'] }} <span style="font-size: 8.5px; font-weight: 500; color: #EA4D14;">({{ $summary['failRate'] }}%)</span></div>
                 <div class="kpi-sub">Tercatat pada tabel riwayat</div>
             </td>
-            <td>
-                <div class="kpi-label">Distribusi FAIL per Station</div>
-                <div class="kpi-value" style="font-size: 10px; margin-top: 4px;">
-                    ST1: {{ $summary['stationFails'][1] }} &nbsp;|&nbsp;
-                    ST2: {{ $summary['stationFails'][2] }} &nbsp;|&nbsp;
-                    ST3: {{ $summary['stationFails'][3] }} &nbsp;|&nbsp;
-                    ST4: {{ $summary['stationFails'][4] }}
-                </div>
-                <div class="kpi-sub">Total {{ $summary['totalDefects'] }} temuan • Rata-rata {{ $summary['avgInferenceMs'] }} ms</div>
-            </td>
         </tr>
+    </table>
+
+    <div class="section-heading">Ringkasan Distribusi FAIL per Stasiun</div>
+    <table class="dist-table">
+        <thead>
+            <tr>
+                <th style="width: 17%;">Biru Anomali (ST 1)</th>
+                <th style="width: 17%;">Segel Cacat (ST 2)</th>
+                <th style="width: 15%;">Sobek (ST 3)</th>
+                <th style="width: 15%;">Bocor (ST 4)</th>
+                <th style="width: 18%;">Total Temuan</th>
+                <th style="width: 18%;">Rata-rata Inferensi</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>{{ $summary['stationFails'][1] }}</td>
+                <td>{{ $summary['stationFails'][2] }}</td>
+                <td>{{ $summary['stationFails'][3] }}</td>
+                <td>{{ $summary['stationFails'][4] }}</td>
+                <td style="color: #EA4D14;">{{ $summary['totalDefects'] }}</td>
+                <td>{{ $summary['avgInferenceMs'] }} ms</td>
+            </tr>
+        </tbody>
     </table>
 
     <div class="section-heading">Tabel Riwayat Inspeksi Kardus (FAIL) - {{ $periodLabel }}</div>
     <table class="data-table">
         <thead>
             <tr>
-                <th style="width: 3.5%;">No</th>
-                <th class="left" style="width: 15.5%;">ID Kardus</th>
-                <th class="left" style="width: 12.5%;">Waktu</th>
-                <th style="width: 6%;">ST 1</th>
-                <th style="width: 6%;">ST 2</th>
-                <th style="width: 6%;">ST 3</th>
-                <th style="width: 6%;">ST 4</th>
-                <th style="width: 7.5%;">Temuan</th>
-                <th class="left" style="width: 29.5%;">Detail Temuan Defect</th>
-                <th class="right" style="width: 7.5%;">Inferensi</th>
+                <th style="width: 4.5%;">No</th>
+                <th class="left" style="width: 20%;">ID Kardus</th>
+                <th class="left" style="width: 17.5%;">Waktu Inspeksi</th>
+                <th style="width: 10%;">Biru Anomali</th>
+                <th style="width: 10%;">Segel Cacat</th>
+                <th style="width: 8.5%;">Sobek</th>
+                <th style="width: 8.5%;">Bocor</th>
+                <th style="width: 10.5%;">Temuan</th>
+                <th class="right" style="width: 10.5%;">Inferensi</th>
             </tr>
         </thead>
         <tbody>
@@ -429,36 +473,23 @@
                     <td class="text-center">{{ $index + 1 }}</td>
                     <td class="mono">{{ $carton['id'] }}</td>
                     <td>
-                        <div style="font-weight: 600; color: #111827;">{{ $carton['date_label'] }}</div>
-                        <div style="font-size: 7.2px; color: #6B7280;">{{ $carton['timestamp'] }}</div>
+                        <span style="font-weight: 600; color: #111827;">{{ $carton['date_label'] }}</span>
+                        <span style="font-size: 7.2px; color: #6B7280; margin-left: 3px;">{{ $carton['timestamp'] }}</span>
                     </td>
                     @foreach ([1, 2, 3, 4] as $stNo)
                         @php $stVal = $carton["station_{$stNo}"] ?? null; @endphp
-                        <td class="text-center">
-                            @if ($stVal === 'FAIL')
-                                <span class="badge badge-fail">FAIL</span>
-                            @elseif ($stVal === 'PASS')
-                                <span class="badge badge-pass">PASS</span>
-                            @else
-                                <span class="badge badge-none">-</span>
-                            @endif
+                        <td class="text-center {{ $stVal === 'FAIL' ? 'cell-fail' : ($stVal === 'PASS' ? 'cell-pass' : 'cell-none') }}">
+                            {{ $stVal ?: '-' }}
                         </td>
                     @endforeach
-                    <td class="text-center">
-                        <span class="badge badge-fail">{{ count($carton['defects']) }} FAIL</span>
-                    </td>
-                    <td>
-                        @if (count($carton['defects']) > 0)
-                            {{ collect($carton['defects'])->map(fn ($d) => 'ST'.$d['station_no'].': '.$d['defect_class'].' ('.round($d['confidence'] * 100).'%)')->implode(', ') }}
-                        @else
-                            -
-                        @endif
+                    <td class="text-center cell-fail">
+                        {{ count($carton['defects']) }} FAIL
                     </td>
                     <td class="text-right mono">{{ $carton['inference_ms'] }} ms</td>
                 </tr>
             @empty
                 <tr>
-                    <td colspan="10" class="empty-row">
+                    <td colspan="9" class="empty-row">
                         Tidak ada data kardus FAIL yang tercatat pada periode {{ $periodLabel }}.
                     </td>
                 </tr>
@@ -466,20 +497,12 @@
         </tbody>
     </table>
 
-    <table class="approval-table">
-        <thead>
-            <tr>
-                <th>Dibuat Oleh</th>
-            </tr>
-        </thead>
-        <tbody>
-            <tr>
-                <td>
-                    <div class="sig-name">{{ $operatorName }}</div>
-                    <div class="sig-role">{{ $operatorRole }}</div>
-                </td>
-            </tr>
-        </tbody>
-    </table>
+    <div class="signature-wrap">
+        <div class="signature-block">
+            <div class="sig-heading">Dibuat oleh,</div>
+            <div class="sig-name">{{ $operatorName }}</div>
+            <div class="sig-role">{{ $operatorRole }}</div>
+        </div>
+    </div>
 </body>
 </html>

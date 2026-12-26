@@ -10,6 +10,7 @@ const REALTIME_POLL_MS = 2000;
 const passCartonCount = ref(0);
 const dailyPassStats = ref([]);
 const failCartonLogs = ref([]);
+const latestStationPasses = ref([]);
 const settingLogs = ref([]);
 const selectedId = ref(null);
 const searchQuery = ref('');
@@ -22,7 +23,6 @@ const dbError = ref('');
 
 const operatorName = ref('Inas Samara');
 const operatorRole = ref('Carton Vision Line');
-const activeShift = ref('Shift 1 (07:00 - 15:00)');
 const notifyOnFail = ref(true);
 const notifySound = ref(true);
 const notifyStorageLow = ref(true);
@@ -30,14 +30,14 @@ const storageWarnThreshold = ref(85);
 const storageTotalGb = ref(32);
 const storageUsedGb = ref(28.4);
 
-const showJsonModal = ref(false);
-const jsonModalRecord = ref(null);
-
 let initialized = false;
+let hasLoadedOnce = false;
+let initialLoadPromise = null;
 let noticeTimer = null;
 let realtimeStarted = false;
 let pollTimer = null;
 let fetchInFlight = false;
+let visibilityFocusHandler = null;
 
 function setScanNotice(message) {
     lastScanNotice.value = message;
@@ -75,6 +75,20 @@ function mergeFailCartons(currentList, incomingList) {
     return changed ? nextList : currentList;
 }
 
+function syncAuthProfileFromPage() {
+    try {
+        const authUser = usePage()?.props?.auth?.user;
+        if (!authUser) return;
+        if (authUser.name && operatorName.value !== authUser.name) {
+            operatorName.value = authUser.name;
+        }
+        if (authUser.position && operatorRole.value !== authUser.position) {
+            operatorRole.value = authUser.position;
+        }
+    } catch {
+    }
+}
+
 function applyStatePayload(data, options = {}) {
     if (!data) return;
 
@@ -89,6 +103,11 @@ function applyStatePayload(data, options = {}) {
     const incomingDaily = Array.isArray(data.dailyPassStats) ? data.dailyPassStats : [];
     if (JSON.stringify(dailyPassStats.value) !== JSON.stringify(incomingDaily)) {
         dailyPassStats.value = incomingDaily;
+    }
+
+    const incomingLatestPasses = Array.isArray(data.latestStationPasses) ? data.latestStationPasses : [];
+    if (JSON.stringify(latestStationPasses.value) !== JSON.stringify(incomingLatestPasses)) {
+        latestStationPasses.value = incomingLatestPasses;
     }
 
     if (Array.isArray(data.settingLogs)) {
@@ -123,26 +142,8 @@ function applyStatePayload(data, options = {}) {
         setScanNotice(`Kardus FAIL baru: ${nextFirstId}`);
     }
 
-    if (jsonModalRecord.value?.id) {
-        const updatedModalRecord = failCartonLogs.value.find(
-            (item) => item.id === jsonModalRecord.value.id,
-        );
-        if (updatedModalRecord && updatedModalRecord !== jsonModalRecord.value) {
-            jsonModalRecord.value = updatedModalRecord;
-        }
-    }
-
     if (syncSettings && data.settings) {
         const s = data.settings;
-        if (s.operatorName !== undefined && operatorName.value !== s.operatorName) {
-            operatorName.value = s.operatorName;
-        }
-        if (s.operatorRole !== undefined && operatorRole.value !== s.operatorRole) {
-            operatorRole.value = s.operatorRole;
-        }
-        if (s.activeShift !== undefined && activeShift.value !== s.activeShift) {
-            activeShift.value = s.activeShift;
-        }
         if (notifyOnFail.value !== Boolean(s.notifyOnFail)) {
             notifyOnFail.value = Boolean(s.notifyOnFail);
         }
@@ -165,6 +166,8 @@ function applyStatePayload(data, options = {}) {
             storageUsedGb.value = nextUsed;
         }
     }
+
+    syncAuthProfileFromPage();
 
     dbConnected.value = true;
     dbError.value = '';
@@ -199,6 +202,10 @@ async function loadFromDatabase(options = {}) {
         }
         return data;
     } catch (err) {
+        if (err?.status === 401 || err?.status === 419) {
+            stopRealtimeSync();
+            return null;
+        }
         dbConnected.value = false;
         dbError.value = err.message || 'Gagal memuat data dari server';
         if (manual) {
@@ -207,6 +214,7 @@ async function loadFromDatabase(options = {}) {
         return null;
     } finally {
         fetchInFlight = false;
+        hasLoadedOnce = true;
         if (showInitialLoader) {
             isLoading.value = false;
         }
@@ -221,9 +229,10 @@ async function loadFromDatabase(options = {}) {
 }
 
 function scheduleNextPoll() {
-    if (typeof window === 'undefined') return;
+    if (typeof window === 'undefined' || !realtimeStarted) return;
     if (pollTimer) clearTimeout(pollTimer);
     pollTimer = setTimeout(async () => {
+        if (!realtimeStarted) return;
         if (typeof document === 'undefined' || !document.hidden) {
             await loadFromDatabase({
                 silent: true,
@@ -232,8 +241,28 @@ function scheduleNextPoll() {
                 followLatest: true,
             });
         }
-        scheduleNextPoll();
+        if (realtimeStarted) {
+            scheduleNextPoll();
+        }
     }, REALTIME_POLL_MS);
+}
+
+export function stopRealtimeSync({ resetState = false } = {}) {
+    realtimeStarted = false;
+    if (pollTimer) {
+        clearTimeout(pollTimer);
+        pollTimer = null;
+    }
+    if (visibilityFocusHandler && typeof window !== 'undefined') {
+        document.removeEventListener('visibilitychange', visibilityFocusHandler);
+        window.removeEventListener('focus', visibilityFocusHandler);
+        visibilityFocusHandler = null;
+    }
+    if (resetState) {
+        initialized = false;
+        hasLoadedOnce = false;
+        initialLoadPromise = null;
+    }
 }
 
 function startRealtimeSync() {
@@ -242,7 +271,8 @@ function startRealtimeSync() {
 
     scheduleNextPoll();
 
-    const handleVisibilityOrFocus = () => {
+    visibilityFocusHandler = () => {
+        if (!realtimeStarted) return;
         if (typeof document !== 'undefined' && document.hidden) return;
         loadFromDatabase({
             silent: true,
@@ -253,26 +283,47 @@ function startRealtimeSync() {
         scheduleNextPoll();
     };
 
-    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
-    window.addEventListener('focus', handleVisibilityOrFocus);
+    document.addEventListener('visibilitychange', visibilityFocusHandler);
+    window.addEventListener('focus', visibilityFocusHandler);
+}
+
+function ensureInitialLoad() {
+    if (hasLoadedOnce) return null;
+    if (initialLoadPromise) return initialLoadPromise;
+
+    initialLoadPromise = loadFromDatabase({
+        silent: false,
+        syncSettings: true,
+        followLatest: false,
+    }).finally(() => {
+        initialLoadPromise = null;
+    });
+
+    return initialLoadPromise;
 }
 
 export function hydrateInspectionState(initialData = null) {
+    syncAuthProfileFromPage();
     if (initialData) {
         const firstHydrate = !initialized;
         initialized = true;
+        hasLoadedOnce = true;
         applyStatePayload(initialData, {
             syncSettings: firstHydrate,
             followLatest: false,
         });
-    } else if (!initialized) {
-        initialized = true;
-        loadFromDatabase({ silent: false, syncSettings: true, followLatest: false });
+        startRealtimeSync();
+        return null;
     }
+
+    initialized = true;
+    const loadPromise = ensureInitialLoad();
     startRealtimeSync();
+    return loadPromise;
 }
 
 export function useInspectionData(initialData = null) {
+    syncAuthProfileFromPage();
     let pageInitial = initialData;
     if (!pageInitial) {
         try {
@@ -284,10 +335,11 @@ export function useInspectionData(initialData = null) {
 
     if (pageInitial && !initialized) {
         initialized = true;
+        hasLoadedOnce = true;
         applyStatePayload(pageInitial, { syncSettings: true, followLatest: false });
-    } else if (!initialized) {
+    } else if (!hasLoadedOnce) {
         initialized = true;
-        loadFromDatabase({ silent: false, syncSettings: true, followLatest: false });
+        ensureInitialLoad();
     }
 
     startRealtimeSync();
@@ -316,9 +368,19 @@ export function useInspectionData(initialData = null) {
         const used = Math.min(total, Math.max(0, Number(storageUsedGb.value || 0)));
         const free = Math.max(0, Number((total - used).toFixed(1)));
         const percent = Math.round((used / total) * 100);
-        const threshold = Number(storageWarnThreshold.value || 85);
+        const rawThreshold = storageWarnThreshold.value;
+        const threshold = Math.min(
+            100,
+            Math.max(
+                0,
+                rawThreshold === '' || rawThreshold === null || rawThreshold === undefined
+                    ? 85
+                    : Number(rawThreshold),
+            ),
+        );
+        const criticalThreshold = Math.min(100, threshold + 10);
+        const isCritical = percent >= criticalThreshold;
         const isLow = percent >= threshold;
-        const isCritical = percent >= 95;
 
         return {
             totalGb: Number(total.toFixed(1)),
@@ -326,6 +388,7 @@ export function useInspectionData(initialData = null) {
             freeGb: free,
             percent,
             threshold,
+            criticalThreshold,
             isLow,
             isCritical,
         };
@@ -342,7 +405,7 @@ export function useInspectionData(initialData = null) {
                 title: storageStatus.value.isCritical
                     ? 'Penyimpanan Lokal Raspi Kritis!'
                     : 'Penyimpanan Lokal Raspi Hampir Habis',
-                detail: `Terpakai ${storageStatus.value.usedGb} GB / ${storageStatus.value.totalGb} GB (${storageStatus.value.percent}%) • Sisa ${storageStatus.value.freeGb} GB`,
+                detail: `Terpakai ${storageStatus.value.usedGb} GB dari ${storageStatus.value.totalGb} GB (${storageStatus.value.percent}%) - Sisa ${storageStatus.value.freeGb} GB`,
                 targetNav: 'settings',
             });
         }
@@ -421,15 +484,6 @@ export function useInspectionData(initialData = null) {
         selectedId.value = id;
     }
 
-    function openJsonModal(record = null) {
-        jsonModalRecord.value = record || activeCapture.value;
-        showJsonModal.value = true;
-    }
-
-    function closeJsonModal() {
-        showJsonModal.value = false;
-    }
-
     async function reloadJsonData() {
         return loadFromDatabase({
             silent: true,
@@ -443,7 +497,6 @@ export function useInspectionData(initialData = null) {
         const response = await saveInspectionSettings({
             operatorName: operatorName.value,
             operatorRole: operatorRole.value,
-            activeShift: activeShift.value,
             notifyOnFail: notifyOnFail.value,
             notifySound: notifySound.value,
             notifyStorageLow: notifyStorageLow.value,
@@ -463,6 +516,7 @@ export function useInspectionData(initialData = null) {
         passCartonCount,
         dailyPassStats,
         failCartonLogs,
+        latestStationPasses,
         settingLogs,
         selectedId,
         searchQuery,
@@ -476,7 +530,6 @@ export function useInspectionData(initialData = null) {
         filteredFailCartons,
         operatorName,
         operatorRole,
-        activeShift,
         operatorFirstName,
         operatorInitials,
         notifyOnFail,
@@ -487,12 +540,8 @@ export function useInspectionData(initialData = null) {
         storageUsedGb,
         storageStatus,
         notifications,
-        showJsonModal,
-        jsonModalRecord,
         loadFromDatabase,
         selectCapture,
-        openJsonModal,
-        closeJsonModal,
         reloadJsonData,
         persistSettings,
     };

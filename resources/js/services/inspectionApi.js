@@ -5,9 +5,10 @@ function getCsrfToken() {
     return meta ? meta.getAttribute('content') : '';
 }
 
-async function request(path, options = {}) {
-    const res = await fetch(`${API_BASE}${path}`, {
+async function rawRequest(url, options = {}) {
+    const res = await fetch(url, {
         cache: 'no-store',
+        credentials: 'same-origin',
         headers: {
             Accept: 'application/json',
             'Content-Type': 'application/json',
@@ -20,32 +21,72 @@ async function request(path, options = {}) {
 
     if (!res.ok) {
         let message = `HTTP ${res.status}`;
+        let errors = null;
         try {
             const errBody = await res.json();
-            if (errBody?.message) message = errBody.message;
-            else if (errBody?.error) message = errBody.error;
+            if (errBody?.errors) {
+                errors = errBody.errors;
+                const firstKey = Object.keys(errBody.errors)[0];
+                if (firstKey && Array.isArray(errBody.errors[firstKey])) {
+                    message = errBody.errors[firstKey][0];
+                }
+            } else if (errBody?.message) {
+                message = errBody.message;
+            } else if (errBody?.error) {
+                message = errBody.error;
+            }
         } catch {
         }
-        throw new Error(message);
+        const error = new Error(message);
+        error.errors = errors;
+        error.status = res.status;
+        throw error;
     }
 
     return res.json();
+}
+
+function request(path, options = {}) {
+    return rawRequest(`${API_BASE}${path}`, options);
 }
 
 export function fetchInspectionState() {
     return request('/inspection');
 }
 
-export function submitCartonInspection(payload = null) {
-    return request('/inspection/simulate', {
-        method: 'POST',
-        body: JSON.stringify(payload || {}),
+export function saveInspectionSettings(settings) {
+    return rawRequest('/pengaturan/simpan', {
+        method: 'PUT',
+        body: JSON.stringify(settings),
     });
 }
 
-export function saveInspectionSettings(settings) {
-    return request('/settings', {
+export function fetchUsersList() {
+    return rawRequest('/pengguna/list');
+}
+
+export function createUserAccount(payload) {
+    return rawRequest('/pengguna', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+    });
+}
+
+export function updateUserAccount(id, payload) {
+    return rawRequest(`/pengguna/${id}`, {
         method: 'PUT',
-        body: JSON.stringify(settings),
+        body: JSON.stringify(payload),
+    });
+}
+
+export function deleteUserAccount(id) {
+    return rawRequest(`/pengguna/${id}`, {
+        method: 'DELETE',
+    });
+}
+
+export function generateUserResetCode(id) {
+    return rawRequest(`/pengguna/${id}/reset-code`, {
+        method: 'POST',
     });
 }

@@ -24,7 +24,12 @@ class HandleInertiaRequests extends Middleware
                 'user' => $user ? [
                     'id' => $user->id,
                     'name' => $user->name,
+                    'nik' => $user->nik,
                     'email' => $user->email,
+                    'role' => $user->role ?? 'operator',
+                    'position' => $user->position ?? 'Operator Line',
+                    'is_active' => (bool) ($user->is_active ?? true),
+                    'is_admin' => $user->isAdmin(),
                 ] : null,
             ],
         ];

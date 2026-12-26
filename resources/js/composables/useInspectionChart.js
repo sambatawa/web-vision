@@ -1,5 +1,7 @@
 import { ref, computed } from 'vue';
 import { useInspectionData } from './useInspectionData';
+import { useLocale } from './useLocale';
+import { buildDonutMetrics } from '../utils/donutHelpers';
 
 const DEFECT_BAR_META = [
     {
@@ -50,6 +52,7 @@ const DEFECT_BAR_META = [
 
 export function useInspectionChart() {
     const { failCartonLogs, cartonStats } = useInspectionData();
+    const { t } = useLocale();
 
     const chartMode = ref('defect');
 
@@ -72,8 +75,22 @@ export function useInspectionChart() {
         return DEFECT_BAR_META.map((meta) => {
             const count = counts[meta.key];
             const sharePct = totalDefects > 0 ? Math.round((count / totalDefects) * 100) : 0;
+            const shortMap = {
+                biru: t('dashboard.biruShort'),
+                segel: t('dashboard.segelShort'),
+                robek: t('dashboard.sobekShort'),
+                bocor: t('dashboard.bocorShort'),
+            };
+            const fullMap = {
+                biru: t('dashboard.biru'),
+                segel: t('dashboard.segel'),
+                robek: t('dashboard.sobek'),
+                bocor: t('dashboard.bocor'),
+            };
             return {
                 ...meta,
+                shortLabel: shortMap[meta.key] || meta.shortLabel,
+                fullName: fullMap[meta.key] || meta.fullName,
                 count,
                 sharePct,
                 heightPct: count > 0 ? Math.max(28, Math.round((count / maxCount) * 100)) : 22,
@@ -93,10 +110,6 @@ export function useInspectionChart() {
     });
 
     const donutMetrics = computed(() => {
-        const radius = 44;
-        const strokeWidth = 10;
-        const circumference = 2 * Math.PI * radius;
-
         const passCount = cartonStats.value.passCartons;
         let singleFailCount = 0;
         let multiFailCount = 0;
@@ -107,71 +120,39 @@ export function useInspectionChart() {
             else singleFailCount += 1;
         }
 
-        const total = passCount + singleFailCount + multiFailCount;
-
         const rawItems = [
             {
                 key: 'pass',
-                label: 'PASS',
+                label: t('chart.pass'),
                 count: passCount,
                 stroke: 'url(#ivRatioPassGrad)',
                 dotStyle: 'linear-gradient(135deg, #34D399 0%, #059669 100%)',
             },
             {
                 key: 'fail_single',
-                label: 'FAIL (1 Temuan)',
+                label: t('chart.failSingle'),
                 count: singleFailCount,
                 stroke: '#F59E0B',
                 dotStyle: 'linear-gradient(135deg, #FBBF24 0%, #D97706 100%)',
             },
             {
                 key: 'fail_multi',
-                label: 'FAIL (≥2 Temuan)',
+                label: t('chart.failMulti'),
                 count: multiFailCount,
                 stroke: '#DC2626',
                 dotStyle: 'linear-gradient(135deg, #F87171 0%, #DC2626 100%)',
             },
         ];
 
-        const active = rawItems.filter((item) => item.count > 0);
-        const segments = [];
-
-        if (active.length === 1 && total > 0) {
-            segments.push({
-                ...active[0],
-                dash: circumference,
-                offset: 0,
-            });
-        } else if (active.length > 1 && total > 0) {
-            const gapArc = strokeWidth + 7;
-            const totalGap = active.length * gapArc;
-            const usableArc = Math.max(20, circumference - totalGap);
-
-            const lengths = active.map((item) =>
-                Math.max(4, (item.count / total) * usableArc),
-            );
-            const sumLen = lengths.reduce((a, b) => a + b, 0);
-            const scale = usableArc / sumLen;
-
-            let cursor = gapArc / 2;
-            active.forEach((item, idx) => {
-                const segLen = Math.max(2, lengths[idx] * scale);
-                segments.push({
-                    ...item,
-                    dash: segLen,
-                    offset: -cursor,
-                });
-                cursor += segLen + gapArc;
-            });
-        }
+        const metrics = buildDonutMetrics(rawItems, {
+            radius: 44,
+            strokeWidth: 10,
+            gapPadding: 7,
+        });
 
         return {
-            radius,
-            strokeWidth,
-            circumference,
-            items: rawItems,
-            segments,
-            failRate: total > 0 ? 100 - cartonStats.value.passRate : 0,
+            ...metrics,
+            failRate: metrics.total > 0 ? 100 - cartonStats.value.passRate : 0,
         };
     });
 

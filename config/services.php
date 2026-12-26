@@ -35,4 +35,8 @@ return [
         ],
     ],
 
+    'inspection' => [
+        'api_token' => env('INSPECTION_API_TOKEN'),
+    ],
+
 ];

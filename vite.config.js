@@ -12,6 +12,9 @@ export default defineConfig({
             host: '127.0.0.1',
         },
     },
+    build: {
+        sourcemap: false,
+    },
     resolve: {
         alias: {
             '@': fileURLToPath(new URL('./resources/js', import.meta.url)),

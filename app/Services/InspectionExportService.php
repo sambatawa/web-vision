@@ -6,6 +6,7 @@ use App\Models\InspectionCarton;
 use App\Models\InspectionDailyStat;
 use App\Models\InspectionDefect;
 use App\Models\InspectionSetting;
+use App\Models\User;
 use Carbon\Carbon;
 use Dompdf\Dompdf;
 use Dompdf\Options;
@@ -33,48 +34,139 @@ class InspectionExportService
         12 => 'Desember',
     ];
 
-    public function buildReportPayload(string $period = 'daily', ?string $date = null, ?string $month = null): array
+    public function buildReportPayload(string $period = 'daily', ?string $date = null, ?string $month = null, array $filters = [], ?User $actor = null): array
     {
         $tz = config('app.timezone', 'Asia/Jakarta');
         $now = Carbon::now($tz);
+        $isAll = $period === 'all';
         $isMonthly = $period === 'monthly';
 
-        if ($isMonthly) {
-            $parsedMonth = preg_match('/^\d{4}-\d{2}$/', (string) $month)
-                ? Carbon::createFromFormat('Y-m', (string) $month, $tz)->startOfMonth()
-                : $now->copy()->startOfMonth();
+        $cartonQuery = InspectionCarton::query()->with(['defects', 'stations']);
 
-            $startAt = $parsedMonth->copy()->startOfMonth()->startOfDay();
-            $endAt = $parsedMonth->copy()->endOfMonth()->endOfDay();
+        if ($isAll) {
+            $periodLabel = 'Semua Periode';
+            $reportModeLabel = 'Laporan Keseluruhan';
+            $docCode = 'S-'.$now->format('Ymd');
+            $fileSlug = 'semua_'.$now->format('Y-m-d');
 
-            $periodLabel = self::MONTHS_ID[(int) $parsedMonth->format('n')].' '.$parsedMonth->format('Y');
-            $reportModeLabel = 'Laporan Bulanan';
-            $docCode = 'B-'.$parsedMonth->format('Ym');
-            $fileSlug = 'bulanan_'.$parsedMonth->format('Y-m');
+            $passCartons = (int) InspectionDailyStat::query()->sum('pass_carton_count');
         } else {
-            $parsedDate = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $date)
-                ? Carbon::createFromFormat('Y-m-d', (string) $date, $tz)
-                : $now->copy();
+            if ($isMonthly) {
+                $parsedMonth = preg_match('/^\d{4}-\d{2}$/', (string) $month)
+                    ? Carbon::createFromFormat('Y-m', (string) $month, $tz)->startOfMonth()
+                    : $now->copy()->startOfMonth();
 
-            $startAt = $parsedDate->copy()->startOfDay();
-            $endAt = $parsedDate->copy()->endOfDay();
+                $startAt = $parsedMonth->copy()->startOfMonth()->startOfDay();
+                $endAt = $parsedMonth->copy()->endOfMonth()->endOfDay();
 
-            $periodLabel = (int) $parsedDate->format('j').' '.self::MONTHS_ID[(int) $parsedDate->format('n')].' '.$parsedDate->format('Y');
-            $reportModeLabel = 'Laporan Harian';
-            $docCode = 'H-'.$parsedDate->format('Ymd');
-            $fileSlug = 'harian_'.$parsedDate->format('Y-m-d');
+                $periodLabel = self::MONTHS_ID[(int) $parsedMonth->format('n')].' '.$parsedMonth->format('Y');
+                $reportModeLabel = 'Laporan Bulanan';
+                $docCode = 'B-'.$parsedMonth->format('Ym');
+                $fileSlug = 'bulanan_'.$parsedMonth->format('Y-m');
+            } else {
+                $parsedDate = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $date)
+                    ? Carbon::createFromFormat('Y-m-d', (string) $date, $tz)
+                    : $now->copy();
+
+                $startAt = $parsedDate->copy()->startOfDay();
+                $endAt = $parsedDate->copy()->endOfDay();
+
+                $periodLabel = (int) $parsedDate->format('j').' '.self::MONTHS_ID[(int) $parsedDate->format('n')].' '.$parsedDate->format('Y');
+                $reportModeLabel = 'Laporan Harian';
+                $docCode = 'H-'.$parsedDate->format('Ymd');
+                $fileSlug = 'harian_'.$parsedDate->format('Y-m-d');
+            }
+
+            $passCartons = (int) InspectionDailyStat::query()
+                ->whereBetween('stat_date', [$startAt->toDateString(), $endAt->toDateString()])
+                ->sum('pass_carton_count');
+
+            $cartonQuery->whereBetween('inspected_at', [
+                $startAt->format('Y-m-d H:i:s'),
+                $endAt->format('Y-m-d H:i:s'),
+            ]);
         }
 
-        $passCartons = (int) InspectionDailyStat::query()
-            ->whereBetween('stat_date', [$startAt->toDateString(), $endAt->toDateString()])
-            ->sum('pass_carton_count');
+        $hasStationFilter = false;
+        foreach ([1, 2, 3, 4] as $stNo) {
+            $stVal = $filters["station_{$stNo}"] ?? 'ALL';
+            if ($stVal === 'FAIL' || $stVal === 'PASS') {
+                $cartonQuery->where("station_{$stNo}", $stVal);
+                $hasStationFilter = true;
+            }
+        }
 
-        $cartonModels = InspectionCarton::query()
-            ->with(['defects'])
-            ->whereBetween('inspected_at', [$startAt->format('Y-m-d H:i:s'), $endAt->format('Y-m-d H:i:s')])
+        $cartonModels = $cartonQuery
             ->orderByDesc('inspected_at')
             ->orderByDesc('id')
             ->get();
+
+        $searchRaw = trim((string) ($filters['search'] ?? ''));
+        if ($searchRaw !== '') {
+            $tokens = preg_split('/\s+/', mb_strtolower($searchRaw), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+
+            $cartonModels = $cartonModels->filter(function (InspectionCarton $carton) use ($tokens) {
+                $inspectedAt = Carbon::parse($carton->inspected_at);
+                $dateLabel = (int) $inspectedAt->format('j').' '.self::MONTHS_ID[(int) $inspectedAt->format('n')].' '.$inspectedAt->format('Y');
+
+                $failStationLabels = collect([1, 2, 3, 4])
+                    ->filter(fn ($stNo) => $carton->{"station_{$stNo}"} === 'FAIL')
+                    ->map(fn ($stNo) => "st{$stNo} st {$stNo} station {$stNo} stasiun {$stNo}")
+                    ->implode(' ');
+
+                $defectText = $carton->defects
+                    ->map(fn (InspectionDefect $d) => trim(($d->defect_class ?? '').' '.($d->camera ?? '')." st{$d->station_no} station {$d->station_no}"))
+                    ->implode(' ');
+
+                $imagePaths = $carton->stations
+                    ->map(fn ($st) => (string) ($st->cam1_image_path ?? ''))
+                    ->implode(' ');
+
+                $searchable = mb_strtolower(implode(' ', [
+                    (string) $carton->id,
+                    $dateLabel,
+                    $inspectedAt->format('H:i:s'),
+                    (string) $carton->getRawOriginal('inspected_at'),
+                    "{$carton->inference_ms} ms",
+                    "{$carton->inference_ms}ms",
+                    $carton->defects->count().' fail',
+                    $failStationLabels,
+                    $defectText,
+                    $imagePaths,
+                ]));
+
+                foreach ($tokens as $token) {
+                    if (! str_contains($searchable, $token)) {
+                        return false;
+                    }
+                }
+
+                return true;
+            })->values();
+        }
+
+        $sortKey = $filters['sort_key'] ?? 'inspected_at';
+        $sortDir = ($filters['sort_dir'] ?? 'desc') === 'asc' ? 1 : -1;
+
+        $cartonModels = $cartonModels->sort(function (InspectionCarton $a, InspectionCarton $b) use ($sortKey, $sortDir) {
+            if ($sortKey === 'id') {
+                return strcmp((string) $a->id, (string) $b->id) * $sortDir;
+            }
+            if ($sortKey === 'defects') {
+                return ($a->defects->count() <=> $b->defects->count()) * $sortDir;
+            }
+            if ($sortKey === 'inference_ms') {
+                return ((int) $a->inference_ms <=> (int) $b->inference_ms) * $sortDir;
+            }
+            $timeA = Carbon::parse($a->inspected_at)->getTimestamp();
+            $timeB = Carbon::parse($b->inspected_at)->getTimestamp();
+
+            return ($timeA <=> $timeB) * $sortDir;
+        })->values();
+
+        if ($searchRaw !== '' || $hasStationFilter) {
+            $passCartons = 0;
+        }
 
         $stationFails = [1 => 0, 2 => 0, 3 => 0, 4 => 0];
         $totalDefects = 0;
@@ -123,17 +215,17 @@ class InspectionExportService
         $avgInferenceMs = $failCartons > 0 ? (int) round($totalInference / $failCartons) : 0;
 
         $settings = InspectionSetting::query()->find(1);
+        $currentUser = $actor ?? auth()->user();
 
         return [
-            'period' => $isMonthly ? 'monthly' : 'daily',
+            'period' => $isAll ? 'all' : ($isMonthly ? 'monthly' : 'daily'),
             'periodLabel' => $periodLabel,
             'reportModeLabel' => $reportModeLabel,
             'docCode' => $docCode,
             'fileSlug' => $fileSlug,
             'printedAt' => $now->format('d/m/Y H:i'),
-            'operatorName' => $settings?->operator_name ?: 'Inas Samara',
-            'operatorRole' => $settings?->operator_role ?: 'Carton Vision Line',
-            'shift' => $settings?->active_shift ?: 'Shift 1 (07:00 - 15:00)',
+            'operatorName' => $currentUser?->name ?: ($settings?->operator_name ?: 'Operator'),
+            'operatorRole' => $currentUser?->position ?: ($settings?->operator_role ?: 'Carton Vision Line'),
             'summary' => [
                 'totalCartons' => $totalCartons,
                 'passCartons' => $passCartons,
@@ -152,10 +244,18 @@ class InspectionExportService
     {
         $html = view('reports.inspection-mpdr-pdf', $report)->render();
 
+        $fontDir = storage_path('fonts');
+        if (! is_dir($fontDir)) {
+            @mkdir($fontDir, 0755, true);
+        }
+
         $options = new Options();
         $options->set('isHtml5ParserEnabled', true);
         $options->set('isRemoteEnabled', false);
-        $options->set('defaultFont', 'DejaVu Sans');
+        $options->set('fontDir', $fontDir);
+        $options->set('fontCache', $fontDir);
+        $options->set('chroot', base_path());
+        $options->set('defaultFont', 'Calibri');
 
         $dompdf = new Dompdf($options);
         $dompdf->loadHtml($html, 'UTF-8');
@@ -171,10 +271,11 @@ class InspectionExportService
     public function generateExcel(array $report): array
     {
         $spreadsheet = new Spreadsheet();
+        $spreadsheet->getDefaultStyle()->getFont()->setName('Calibri')->setSize(10);
         $sheet = $spreadsheet->getActiveSheet();
         $sheet->setTitle('Riwayat Inspeksi');
 
-        $sheet->mergeCells('A1:K1');
+        $sheet->mergeCells('A1:I1');
         $sheet->setCellValue('A1', 'IV - LAPORAN RIWAYAT INSPEKSI KARDUS (INSPECTION VISION)');
         $sheet->getStyle('A1')->applyFromArray([
             'font' => ['bold' => true, 'size' => 13, 'color' => ['rgb' => 'FFFFFF']],
@@ -183,48 +284,46 @@ class InspectionExportService
         ]);
         $sheet->getRowDimension(1)->setRowHeight(28);
 
-        $sheet->mergeCells('A2:F2');
+        $sheet->mergeCells('A2:E2');
         $sheet->setCellValue('A2', "Periode: {$report['periodLabel']} ({$report['reportModeLabel']})");
-        $sheet->mergeCells('G2:K2');
-        $sheet->setCellValue('G2', "No. Dokumen: FM-IV-{$report['docCode']}  |  Dicetak: {$report['printedAt']}");
-        $sheet->getStyle('A2:K2')->applyFromArray([
+        $sheet->mergeCells('F2:I2');
+        $sheet->setCellValue('F2', "No. Dokumen: FM-IV-{$report['docCode']}  |  Dicetak: {$report['printedAt']}");
+        $sheet->getStyle('A2:I2')->applyFromArray([
             'font' => ['bold' => true, 'size' => 9.5, 'color' => ['rgb' => '1F2937']],
             'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'F3F4F6']],
             'alignment' => ['vertical' => Alignment::VERTICAL_CENTER],
         ]);
-        $sheet->getStyle('G2')->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
+        $sheet->getStyle('F2')->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
         $sheet->getRowDimension(2)->setRowHeight(20);
 
         $s = $report['summary'];
-        $sheet->mergeCells('A3:F3');
+        $sheet->mergeCells('A3:E3');
         $sheet->setCellValue(
             'A3',
-            "Operator: {$report['operatorName']} ({$report['operatorRole']})  |  Shift: {$report['shift']}"
+            "Operator: {$report['operatorName']} ({$report['operatorRole']})"
         );
-        $sheet->mergeCells('G3:K3');
+        $sheet->mergeCells('F3:I3');
         $sheet->setCellValue(
-            'G3',
+            'F3',
             "Total: {$s['totalCartons']}  |  PASS: {$s['passCartons']} ({$s['passRate']}%)  |  FAIL: {$s['failCartons']} ({$s['failRate']}%)  |  Temuan: {$s['totalDefects']}"
         );
-        $sheet->getStyle('A3:K3')->applyFromArray([
+        $sheet->getStyle('A3:I3')->applyFromArray([
             'font' => ['size' => 9, 'color' => ['rgb' => '374151']],
             'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'FAFAFB']],
             'alignment' => ['vertical' => Alignment::VERTICAL_CENTER],
         ]);
-        $sheet->getStyle('G3')->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
+        $sheet->getStyle('F3')->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
         $sheet->getRowDimension(3)->setRowHeight(19);
 
         $headers = [
             'No',
             'ID Kardus',
-            'Tanggal',
-            'Waktu',
-            'ST 1',
-            'ST 2',
-            'ST 3',
-            'ST 4',
+            'Waktu Inspeksi',
+            'Biru Anomali',
+            'Segel Cacat',
+            'Sobek',
+            'Bocor',
             'Temuan',
-            'Detail Temuan Defect',
             'Inferensi (ms)',
         ];
 
@@ -234,7 +333,7 @@ class InspectionExportService
             $sheet->setCellValue("{$colLetter}{$headerRow}", $title);
         }
 
-        $sheet->getStyle("A{$headerRow}:K{$headerRow}")->applyFromArray([
+        $sheet->getStyle("A{$headerRow}:I{$headerRow}")->applyFromArray([
             'font' => ['bold' => true, 'size' => 9.5, 'color' => ['rgb' => 'FFFFFF']],
             'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => '1F2937']],
             'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER],
@@ -246,9 +345,9 @@ class InspectionExportService
 
         $rowNum = $headerRow + 1;
         if (count($report['cartons']) === 0) {
-            $sheet->mergeCells("A{$rowNum}:K{$rowNum}");
+            $sheet->mergeCells("A{$rowNum}:I{$rowNum}");
             $sheet->setCellValue("A{$rowNum}", "Tidak ada data kardus FAIL pada periode {$report['periodLabel']}.");
-            $sheet->getStyle("A{$rowNum}:K{$rowNum}")->applyFromArray([
+            $sheet->getStyle("A{$rowNum}:I{$rowNum}")->applyFromArray([
                 'font' => ['italic' => true, 'color' => ['rgb' => '6B7280']],
                 'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER],
                 'borders' => [
@@ -258,26 +357,18 @@ class InspectionExportService
             $sheet->getRowDimension($rowNum)->setRowHeight(22);
         } else {
             foreach ($report['cartons'] as $idx => $carton) {
-                $defectDetail = count($carton['defects']) > 0
-                    ? collect($carton['defects'])
-                        ->map(fn ($d) => 'ST'.$d['station_no'].': '.$d['defect_class'].' ('.round($d['confidence'] * 100).'%)')
-                        ->implode(', ')
-                    : '-';
-
                 $sheet->setCellValue("A{$rowNum}", $idx + 1);
                 $sheet->setCellValue("B{$rowNum}", $carton['id']);
-                $sheet->setCellValue("C{$rowNum}", $carton['date_label']);
-                $sheet->setCellValue("D{$rowNum}", $carton['timestamp']);
-                $sheet->setCellValue("E{$rowNum}", $carton['station_1'] ?: '-');
-                $sheet->setCellValue("F{$rowNum}", $carton['station_2'] ?: '-');
-                $sheet->setCellValue("G{$rowNum}", $carton['station_3'] ?: '-');
-                $sheet->setCellValue("H{$rowNum}", $carton['station_4'] ?: '-');
-                $sheet->setCellValue("I{$rowNum}", count($carton['defects']).' FAIL');
-                $sheet->setCellValue("J{$rowNum}", $defectDetail);
-                $sheet->setCellValue("K{$rowNum}", $carton['inference_ms']);
+                $sheet->setCellValue("C{$rowNum}", "{$carton['date_label']} {$carton['timestamp']}");
+                $sheet->setCellValue("D{$rowNum}", $carton['station_1'] ?: '-');
+                $sheet->setCellValue("E{$rowNum}", $carton['station_2'] ?: '-');
+                $sheet->setCellValue("F{$rowNum}", $carton['station_3'] ?: '-');
+                $sheet->setCellValue("G{$rowNum}", $carton['station_4'] ?: '-');
+                $sheet->setCellValue("H{$rowNum}", count($carton['defects']).' FAIL');
+                $sheet->setCellValue("I{$rowNum}", "{$carton['inference_ms']} ms");
 
                 $rowFill = $idx % 2 === 1 ? 'FAFAFB' : 'FFFFFF';
-                $sheet->getStyle("A{$rowNum}:K{$rowNum}")->applyFromArray([
+                $sheet->getStyle("A{$rowNum}:I{$rowNum}")->applyFromArray([
                     'font' => ['size' => 9, 'color' => ['rgb' => '111827']],
                     'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => $rowFill]],
                     'alignment' => ['vertical' => Alignment::VERTICAL_CENTER],
@@ -287,11 +378,10 @@ class InspectionExportService
                 ]);
 
                 $sheet->getStyle("A{$rowNum}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
-                $sheet->getStyle("D{$rowNum}:I{$rowNum}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
-                $sheet->getStyle("K{$rowNum}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
-                $sheet->getStyle("J{$rowNum}")->getAlignment()->setWrapText(true);
+                $sheet->getStyle("D{$rowNum}:H{$rowNum}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+                $sheet->getStyle("I{$rowNum}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
 
-                foreach (['E' => 'station_1', 'F' => 'station_2', 'G' => 'station_3', 'H' => 'station_4'] as $col => $key) {
+                foreach (['D' => 'station_1', 'E' => 'station_2', 'F' => 'station_3', 'G' => 'station_4'] as $col => $key) {
                     if ($carton[$key] === 'FAIL') {
                         $sheet->getStyle("{$col}{$rowNum}")->applyFromArray([
                             'font' => ['bold' => true, 'color' => ['rgb' => 'EA4D14']],
@@ -305,7 +395,7 @@ class InspectionExportService
                     }
                 }
 
-                $sheet->getStyle("I{$rowNum}")->applyFromArray([
+                $sheet->getStyle("H{$rowNum}")->applyFromArray([
                     'font' => ['bold' => true, 'color' => ['rgb' => 'EA4D14']],
                 ]);
 
@@ -315,16 +405,14 @@ class InspectionExportService
 
         $widths = [
             'A' => 6,
-            'B' => 22,
-            'C' => 18,
-            'D' => 12,
-            'E' => 9,
-            'F' => 9,
-            'G' => 9,
-            'H' => 9,
-            'I' => 11,
-            'J' => 42,
-            'K' => 15,
+            'B' => 24,
+            'C' => 24,
+            'D' => 14,
+            'E' => 14,
+            'F' => 12,
+            'G' => 12,
+            'H' => 12,
+            'I' => 15,
         ];
         foreach ($widths as $col => $width) {
             $sheet->getColumnDimension($col)->setWidth($width);

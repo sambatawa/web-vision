@@ -1,6 +1,9 @@
 <script setup>
 import { ref, computed, watch } from 'vue';
 import { ZoomIn, ZoomOut, RotateCcw, Maximize2 } from 'lucide-vue-next';
+import { useLocale } from '@/composables/useLocale';
+
+const { t } = useLocale();
 
 const props = defineProps({
     src: {
@@ -293,7 +296,7 @@ defineExpose({
                 type="button"
                 @click="zoomOut"
                 :disabled="!isZoomed"
-                title="Perkecil"
+                :title="t('modals.zoomOut')"
                 class="flex h-7 w-7 items-center justify-center rounded-full text-white transition hover:bg-white/15 disabled:cursor-not-allowed disabled:opacity-35"
             >
                 <ZoomOut :size="14" />
@@ -302,7 +305,7 @@ defineExpose({
             <button
                 type="button"
                 @click="resetView"
-                title="Reset tampilan (100%)"
+                :title="t('modals.resetZoom')"
                 class="min-w-[42px] rounded-full px-1.5 py-1 text-center font-mono text-[11px] font-semibold text-white/95 transition hover:bg-white/15"
             >
                 {{ zoomPercent }}%
@@ -312,7 +315,7 @@ defineExpose({
                 type="button"
                 @click="zoomIn"
                 :disabled="scale >= maxScale"
-                title="Perbesar"
+                :title="t('modals.zoomIn')"
                 class="flex h-7 w-7 items-center justify-center rounded-full text-white transition hover:bg-white/15 disabled:cursor-not-allowed disabled:opacity-35"
             >
                 <ZoomIn :size="14" />
@@ -322,7 +325,7 @@ defineExpose({
                 v-if="isZoomed"
                 type="button"
                 @click="resetView"
-                title="Kembalikan posisi awal"
+                :title="t('modals.resetPos')"
                 class="flex h-7 w-7 items-center justify-center rounded-full text-white transition hover:bg-white/15"
             >
                 <RotateCcw :size="13" />
@@ -332,7 +335,7 @@ defineExpose({
                 v-if="showFullscreenButton"
                 type="button"
                 @click="emit('fullscreen')"
-                title="Lihat layar penuh"
+                :title="t('modals.fullscreen')"
                 class="flex h-7 w-7 items-center justify-center rounded-full bg-[#FF5A1F] text-white transition hover:bg-[#E04D17]"
             >
                 <Maximize2 :size="13" />

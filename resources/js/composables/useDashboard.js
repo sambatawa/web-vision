@@ -1,11 +1,14 @@
-import { ref, computed, watch } from 'vue';
+import { ref, reactive, computed, watch } from 'vue';
 import { useInspectionData } from './useInspectionData';
 import { useNavigation } from './useNavigation';
+import { useLocale } from './useLocale';
+import { pickDefaultStation } from '../utils/stationHelpers';
 
 export function useDashboard() {
     const {
         dailyPassStats,
         failCartonLogs,
+        latestStationPasses,
         selectedId,
         activeCapture,
         cartonStats,
@@ -17,23 +20,18 @@ export function useDashboard() {
         dbError,
         isLoading,
         selectCapture,
-        openJsonModal,
         persistSettings,
     } = useInspectionData();
 
     const { navigateTo } = useNavigation();
+    const { t } = useLocale();
 
     const selectedStationNo = ref(1);
+    const viewMode = ref('single');
     const brokenCam1 = ref(false);
+    const brokenQuadCams = reactive({ 1: false, 2: false, 3: false, 4: false });
     const zoomedView = ref(null);
-
-    function pickDefaultStation(carton) {
-        if (!carton || !Array.isArray(carton.stations) || carton.stations.length === 0) {
-            return 1;
-        }
-        const firstFail = carton.stations.find((s) => s.status === 'FAIL');
-        return firstFail ? firstFail.station_no : carton.stations[0].station_no;
-    }
+    const zoomedStationNo = ref(null);
 
     watch(
         () => activeCapture.value?.id,
@@ -229,7 +227,7 @@ export function useDashboard() {
             items: [
                 {
                     key: 'biru',
-                    label: 'Biru Anomali',
+                    label: t('dashboard.biru'),
                     stationNo: 1,
                     count: counts.biru,
                     ...formatDeltaMeta(counts.biru, prevCounts.biru),
@@ -241,7 +239,7 @@ export function useDashboard() {
                 },
                 {
                     key: 'segel',
-                    label: 'Segel Cacat',
+                    label: t('dashboard.segel'),
                     stationNo: 2,
                     count: counts.segel,
                     ...formatDeltaMeta(counts.segel, prevCounts.segel),
@@ -253,7 +251,7 @@ export function useDashboard() {
                 },
                 {
                     key: 'robek',
-                    label: 'Sobek',
+                    label: t('dashboard.sobek'),
                     stationNo: 3,
                     count: counts.robek,
                     ...formatDeltaMeta(counts.robek, prevCounts.robek),
@@ -265,7 +263,7 @@ export function useDashboard() {
                 },
                 {
                     key: 'bocor',
-                    label: 'Bocor',
+                    label: t('dashboard.bocor'),
                     stationNo: 4,
                     count: counts.bocor,
                     ...formatDeltaMeta(counts.bocor, prevCounts.bocor),
@@ -334,15 +332,175 @@ export function useDashboard() {
         },
     );
 
+    const zoomedStation = computed(() => {
+        if (zoomedStationNo.value !== null) {
+            return (
+                latestStations.value.find((s) => s.station_no === zoomedStationNo.value) ||
+                activeStation.value
+            );
+        }
+        return activeStation.value;
+    });
+
     const zoomedImageBroken = computed(() => {
-        if (zoomedView.value === 'cam1') return brokenCam1.value;
+        if (zoomedView.value === 'cam1') {
+            if (zoomedStationNo.value !== null) {
+                return Boolean(brokenQuadCams[zoomedStationNo.value]);
+            }
+            return brokenCam1.value;
+        }
         return false;
     });
 
     const zoomedImagePath = computed(() => {
-        if (!activeStation.value) return '';
-        if (zoomedView.value === 'cam1') return activeStation.value.cam1_image_path || '';
+        if (!zoomedStation.value) return '';
+        if (zoomedView.value === 'cam1') return zoomedStation.value.cam1_image_path || '';
         return '';
+    });
+
+    const stationDefectLabels = computed(() => ({
+        1: t('dashboard.biru'),
+        2: t('dashboard.segel'),
+        3: t('dashboard.sobek'),
+        4: t('dashboard.bocor'),
+    }));
+
+    const stationShortLabels = computed(() => ({
+        1: t('dashboard.biruShort'),
+        2: t('dashboard.segelShort'),
+        3: t('dashboard.sobekShort'),
+        4: t('dashboard.bocorShort'),
+    }));
+
+    const stationHealthList = computed(() => {
+        return latestStations.value.map((st) => {
+            const hasCapture = Boolean(st.cam1_image_path || (st.timestamp && st.timestamp !== '-'));
+            const healthState = !dbConnected.value
+                ? 'offline'
+                : hasCapture
+                  ? 'online'
+                  : 'idle';
+            return {
+                stationNo: st.station_no,
+                stationName: st.station_name || `Station ${st.station_no}`,
+                shortLabel: stationShortLabels.value[st.station_no] || `ST ${st.station_no}`,
+                defectLabel: stationDefectLabels.value[st.station_no] || '',
+                status: st.status || 'PASS',
+                healthState,
+                lastTime: st.timestamp || '-',
+                hasImage: Boolean(st.cam1_image_path),
+            };
+        });
+    });
+
+    const lineQuality = computed(() => {
+        const stats = todayCartonStats.value;
+        const targetRate = 95;
+        const now = new Date();
+        const hoursElapsed = Math.max(1, now.getHours() + now.getMinutes() / 60);
+        const throughputPerHour = Math.round(stats.totalCartons / hoursElapsed);
+        const passRateTone =
+            stats.totalCartons === 0
+                ? 'neutral'
+                : stats.passRate >= targetRate
+                  ? 'emerald'
+                  : stats.passRate >= 85
+                    ? 'amber'
+                    : 'orange';
+
+        return {
+            passRate: stats.passRate,
+            targetRate,
+            passRateTone,
+            throughputPerHour,
+            totalToday: stats.totalCartons,
+        };
+    });
+
+    const consecutiveFailAlert = computed(() => {
+        const logs = todayFailCartons.value || [];
+        if (logs.length < 3) return null;
+
+        let bestAlert = null;
+        for (const stNo of [1, 2, 3, 4]) {
+            let streak = 0;
+            for (const carton of logs) {
+                if (carton[`station_${stNo}`] === 'FAIL') {
+                    streak += 1;
+                } else {
+                    break;
+                }
+            }
+            if (streak >= 3 && (!bestAlert || streak > bestAlert.count)) {
+                bestAlert = {
+                    stationNo: stNo,
+                    stationName: `Station ${stNo}`,
+                    defectLabel: stationDefectLabels.value[stNo] || '',
+                    count: streak,
+                    latestCartonId: logs[0]?.id || '',
+                };
+            }
+        }
+        return bestAlert;
+    });
+
+    const conveyorTrack = computed(() => {
+        const passesByNo = new Map(
+            (latestStationPasses.value || []).map((row) => [Number(row.station_no), row]),
+        );
+
+        const nodes = [1, 2, 3, 4].map((stNo) => {
+            const fromLatestPass = passesByNo.get(stNo);
+            if (fromLatestPass) {
+                return {
+                    stationNo: stNo,
+                    stationName: `ST ${stNo}`,
+                    defectLabel: stationDefectLabels.value[stNo] || '',
+                    cartonId: fromLatestPass.carton_id || null,
+                    status: fromLatestPass.status || 'PASS',
+                    confidence:
+                        fromLatestPass.confidence !== null && fromLatestPass.confidence !== undefined
+                            ? Number(fromLatestPass.confidence)
+                            : null,
+                    timestamp: fromLatestPass.timestamp || '-',
+                };
+            }
+
+            let fallbackStation = null;
+            let fallbackCarton = null;
+            for (const carton of failCartonLogs.value || []) {
+                const stations = Array.isArray(carton?.stations) ? carton.stations : [];
+                const found = stations.find((s) => Number(s.station_no) === stNo);
+                if (found) {
+                    fallbackStation = found;
+                    fallbackCarton = carton;
+                    break;
+                }
+            }
+
+            const status =
+                fallbackStation?.status ||
+                (fallbackCarton && fallbackCarton[`station_${stNo}`]) ||
+                'PASS';
+            const topDefect =
+                Array.isArray(fallbackStation?.defects) && fallbackStation.defects.length > 0
+                    ? fallbackStation.defects[0]
+                    : null;
+
+            return {
+                stationNo: stNo,
+                stationName: `ST ${stNo}`,
+                defectLabel: stationDefectLabels.value[stNo] || '',
+                cartonId: fallbackStation?.carton_id || fallbackCarton?.id || null,
+                status,
+                confidence: topDefect ? Math.round(Number(topDefect.confidence || 0) * 100) : null,
+                timestamp: fallbackStation?.timestamp || fallbackCarton?.timestamp || '-',
+            };
+        });
+
+        return {
+            nodes,
+        };
     });
 
     function handleSelectCapture(id) {
@@ -354,13 +512,30 @@ export function useDashboard() {
         selectedStationNo.value = stationNo;
     }
 
-    function openZoom(view) {
-        if (view === 'cam1' && !activeStation.value?.cam1_image_path) return;
+    function focusStationSingle(stationNo) {
+        selectedStationNo.value = stationNo;
+        viewMode.value = 'single';
+    }
+
+    function setViewMode(mode) {
+        if (mode === 'single' || mode === 'quad') {
+            viewMode.value = mode;
+        }
+    }
+
+    function openZoom(view, stationNo = null) {
+        const target =
+            stationNo !== null
+                ? latestStations.value.find((s) => s.station_no === stationNo)
+                : activeStation.value;
+        if (view === 'cam1' && !target?.cam1_image_path) return;
+        zoomedStationNo.value = stationNo;
         zoomedView.value = view;
     }
 
     function closeZoom() {
         zoomedView.value = null;
+        zoomedStationNo.value = null;
     }
 
     function goToHistory() {
@@ -377,6 +552,11 @@ export function useDashboard() {
         latestStations,
         activeStation,
         selectedStationNo,
+        viewMode,
+        stationHealthList,
+        lineQuality,
+        consecutiveFailAlert,
+        conveyorTrack,
         cartonStats,
         todayCartonStats,
         todayDefectSummary,
@@ -390,14 +570,17 @@ export function useDashboard() {
         dbError,
         isLoading,
         brokenCam1,
+        brokenQuadCams,
         zoomedView,
+        zoomedStation,
         zoomedImageBroken,
         zoomedImagePath,
         handleSelectCapture,
         selectStation,
+        focusStationSingle,
+        setViewMode,
         openZoom,
         closeZoom,
-        openJsonModal,
         persistSettings,
         goToHistory,
         goToSettings,

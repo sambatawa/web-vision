@@ -2,6 +2,9 @@
 import { ref, watch, onUnmounted } from 'vue';
 import { Camera, X } from 'lucide-vue-next';
 import ZoomableImageViewer from '@/Components/Common/ZoomableImageViewer.vue';
+import { useLocale } from '@/composables/useLocale';
+
+const { t } = useLocale();
 
 const props = defineProps({
     view: {
@@ -73,7 +76,7 @@ onUnmounted(() => {
             @click.self="emit('close')"
         >
             <div
-                class="iv-modal-panel flex h-[86dvh] w-full max-w-6xl flex-col rounded-[24px] bg-white p-3.5 shadow-2xl dark:bg-[#161A22] sm:h-[88vh] sm:rounded-[28px] sm:p-5"
+                class="iv-modal-panel flex h-[86dvh] w-full max-w-6xl flex-col rounded-xl bg-white p-3.5 shadow-2xl dark:bg-[#161A22] sm:h-[88vh] sm:p-5"
             >
                 <div class="mb-3 flex items-center justify-between gap-3">
                     <div class="min-w-0">
@@ -87,7 +90,7 @@ onUnmounted(() => {
                     <button
                         type="button"
                         @click="emit('close')"
-                        aria-label="Tutup tampilan penuh"
+                        :aria-label="t('modals.closeFullscreenAria')"
                         class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#F4F5F7] text-[#374151] transition hover:bg-[#E5E7EB] dark:bg-[#252C3B] dark:text-[#F3F4F6] dark:hover:bg-[#333D52]"
                     >
                         <X :size="16" />
@@ -114,13 +117,13 @@ onUnmounted(() => {
                             Kamera 1 Capture Snapshot
                         </p>
                         <p class="mt-1 text-xs text-slate-400">
-                            File belum tersedia di folder lokal.
+                            {{ t('modals.fileUnavailable') }}
                         </p>
                     </div>
                 </div>
 
                 <p class="mt-2.5 text-center text-[11px] text-[#6B7280] dark:text-[#9CA3AF]">
-                    Scroll atau cubit untuk perbesar, lalu geser gambar untuk melihat area lainnya. Klik dua kali untuk zoom cepat.
+                    {{ t('modals.zoomHint') }}
                 </p>
             </div>
         </div>

@@ -1,10 +1,4 @@
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
-
-export const granularityOptions = [
-    { key: 'daily', label: 'Per Hari' },
-    { key: 'monthly', label: 'Per Bulan' },
-    { key: 'yearly', label: 'Per Tahun' },
-];
+import { ref, computed } from 'vue';
 
 export const CHART_SERIES = [
     {
@@ -98,15 +92,13 @@ function monthKey(d) {
 }
 
 function resolveDefectKey(defect) {
-    const cls = (defect?.defect_class || '').toLowerCase();
+    const cls = String(defect?.defect_class || '').toLowerCase();
     if (cls.includes('biru') || Number(defect?.station_no) === 1) return 'biru';
     if (cls.includes('segel') || Number(defect?.station_no) === 2) return 'segel';
-    if (cls.includes('robek') || Number(defect?.station_no) === 3) return 'robek';
+    if (cls.includes('robek') || cls.includes('sobek') || Number(defect?.station_no) === 3) return 'robek';
     if (cls.includes('bocor') || Number(defect?.station_no) === 4) return 'bocor';
     return null;
 }
-
-const MIN_YEAR = 2024;
 
 export function useInspectionTrend(props) {
     const granularity = ref('daily');
@@ -120,84 +112,19 @@ export function useInspectionTrend(props) {
         bocor: true,
         robek: true,
     });
-    const hoveredIndex = ref(null);
-
-    const monthOptions = MONTH_LONG_ID.map((label, index) => ({ value: index, label }));
 
     const availableYears = computed(() => {
-        const currentYear = Math.max(MIN_YEAR, new Date().getFullYear());
-        const years = [];
-        for (let y = MIN_YEAR; y <= currentYear; y++) {
-            years.push(y);
+        const yearSet = new Set([new Date().getFullYear()]);
+        for (const r of props.records || []) {
+            const dt = parseDateValue(r?.inspected_at || r?.created_at);
+            if (dt) yearSet.add(dt.getFullYear());
         }
-        return years;
-    });
-
-    const canGoPrevMonth = computed(() => {
-        return selectedYear.value > MIN_YEAR || selectedMonth.value > 0;
-    });
-
-    const canGoNextMonth = computed(() => {
-        const currentYear = Math.max(MIN_YEAR, new Date().getFullYear());
-        return selectedYear.value < currentYear || selectedMonth.value < 11;
-    });
-
-    function prevMonth() {
-        if (!canGoPrevMonth.value) return;
-        hoveredIndex.value = null;
-        if (selectedMonth.value === 0) {
-            selectedMonth.value = 11;
-            selectedYear.value -= 1;
-        } else {
-            selectedMonth.value -= 1;
+        for (const s of props.dailyPassStats || []) {
+            const dt = parseDateValue(s?.date);
+            if (dt) yearSet.add(dt.getFullYear());
         }
-    }
-
-    function nextMonth() {
-        if (!canGoNextMonth.value) return;
-        hoveredIndex.value = null;
-        if (selectedMonth.value === 11) {
-            selectedMonth.value = 0;
-            selectedYear.value += 1;
-        } else {
-            selectedMonth.value += 1;
-        }
-    }
-
-    const chartContainerRef = ref(null);
-    const containerWidth = ref(960);
-    let resizeObserver = null;
-
-    onMounted(() => {
-        const el = chartContainerRef.value;
-        if (!el) return;
-        const updateWidth = () => {
-            if (el.clientWidth > 0) {
-                containerWidth.value = el.clientWidth;
-            }
-        };
-        updateWidth();
-
-        if (typeof ResizeObserver !== 'undefined') {
-            resizeObserver = new ResizeObserver(updateWidth);
-            resizeObserver.observe(el);
-        } else {
-            window.addEventListener('resize', updateWidth);
-        }
+        return Array.from(yearSet).sort((a, b) => a - b);
     });
-
-    onBeforeUnmount(() => {
-        if (resizeObserver) {
-            resizeObserver.disconnect();
-            resizeObserver = null;
-        }
-    });
-
-    const PAD = { top: 18, right: 20, bottom: 34, left: 42 };
-    const svgHeight = 290;
-    const svgWidth = computed(() => Math.max(320, Math.round(containerWidth.value)));
-    const plotWidth = computed(() => Math.max(120, svgWidth.value - PAD.left - PAD.right));
-    const plotHeight = svgHeight - PAD.top - PAD.bottom;
 
     function createEmptyBucket(key, label, fullLabel) {
         return { key, label, fullLabel, normal: 0, biru: 0, segel: 0, bocor: 0, robek: 0 };
@@ -241,7 +168,7 @@ export function useInspectionTrend(props) {
             const year = selectedYear.value;
             const month = selectedMonth.value;
             const daysInMonth = new Date(year, month + 1, 0).getDate();
-            for (let day = 1; day <= daysInMonth; day++) {
+            for (let day = 1; day <= daysInMonth; day += 1) {
                 const d = new Date(year, month, day);
                 const key = dayKey(d);
                 buckets.set(
@@ -263,7 +190,7 @@ export function useInspectionTrend(props) {
             }
         } else if (granularity.value === 'monthly') {
             const endMonth = new Date(anchor.getFullYear(), anchor.getMonth(), 1);
-            for (let i = 11; i >= 0; i--) {
+            for (let i = 11; i >= 0; i -= 1) {
                 const d = new Date(endMonth.getFullYear(), endMonth.getMonth() - i, 1);
                 const key = monthKey(d);
                 const yrShort = String(d.getFullYear()).slice(-2);
@@ -285,8 +212,7 @@ export function useInspectionTrend(props) {
                 if (b) b.normal += n.count;
             }
         } else {
-            const maxYear = Math.max(MIN_YEAR, new Date().getFullYear());
-            for (let y = MIN_YEAR; y <= maxYear; y++) {
+            for (const y of availableYears.value) {
                 const key = String(y);
                 buckets.set(key, createEmptyBucket(key, key, `Tahun ${key}`));
             }
@@ -315,147 +241,6 @@ export function useInspectionTrend(props) {
         return totals;
     });
 
-    const yMax = computed(() => {
-        let peak = 0;
-        for (const pt of seriesData.value) {
-            for (const s of CHART_SERIES) {
-                if (visibleSeries.value[s.key] && pt[s.key] > peak) {
-                    peak = pt[s.key];
-                }
-            }
-        }
-        if (peak <= 200) return 200;
-        return Math.ceil(peak / 20) * 20;
-    });
-
-    const yTicks = computed(() => {
-        const maxVal = yMax.value;
-        const step = maxVal <= 200 ? 20 : Math.ceil(maxVal / 10 / 20) * 20;
-        const ticks = [];
-        for (let val = 0; val <= maxVal; val += step) {
-            const y = PAD.top + plotHeight - (val / maxVal) * plotHeight;
-            ticks.push({ val, y });
-        }
-        return ticks;
-    });
-
-    const plottedPoints = computed(() => {
-        const list = seriesData.value;
-        const count = list.length;
-        const maxVal = yMax.value;
-        const pw = plotWidth.value;
-
-        return list.map((item, idx) => {
-            const x = count <= 1 ? PAD.left + pw / 2 : PAD.left + (idx / (count - 1)) * pw;
-            const yMap = {};
-            for (const s of CHART_SERIES) {
-                yMap[s.key] = PAD.top + plotHeight - (item[s.key] / maxVal) * plotHeight;
-            }
-            return { ...item, idx, x, yMap };
-        });
-    });
-
-    function buildSmoothPath(points, seriesKey) {
-        if (!points.length) return '';
-        if (points.length === 1) return `M ${points[0].x} ${points[0].yMap[seriesKey]}`;
-
-        const n = points.length;
-        const xs = points.map((p) => p.x);
-        const ys = points.map((p) => p.yMap[seriesKey]);
-        const deltas = [];
-        for (let i = 0; i < n - 1; i++) {
-            deltas.push((ys[i + 1] - ys[i]) / Math.max(1e-6, xs[i + 1] - xs[i]));
-        }
-
-        const m = new Array(n).fill(0);
-        m[0] = deltas[0];
-        m[n - 1] = deltas[n - 2];
-        for (let i = 1; i < n - 1; i++) {
-            m[i] = deltas[i - 1] * deltas[i] <= 0 ? 0 : (deltas[i - 1] + deltas[i]) / 2;
-        }
-
-        for (let i = 0; i < n - 1; i++) {
-            if (deltas[i] === 0) {
-                m[i] = 0;
-                m[i + 1] = 0;
-            } else {
-                const a = m[i] / deltas[i];
-                const b = m[i + 1] / deltas[i];
-                const norm = Math.hypot(a, b);
-                if (norm > 3) {
-                    const t = 3 / norm;
-                    m[i] = t * a * deltas[i];
-                    m[i + 1] = t * b * deltas[i];
-                }
-            }
-        }
-
-        let d = `M ${xs[0].toFixed(2)} ${ys[0].toFixed(2)}`;
-        for (let i = 0; i < n - 1; i++) {
-            const dx = (xs[i + 1] - xs[i]) / 3;
-            const cp1x = xs[i] + dx;
-            const cp1y = Math.min(PAD.top + plotHeight, Math.max(PAD.top, ys[i] + m[i] * dx));
-            const cp2x = xs[i + 1] - dx;
-            const cp2y = Math.min(
-                PAD.top + plotHeight,
-                Math.max(PAD.top, ys[i + 1] - m[i + 1] * dx),
-            );
-            d += ` C ${cp1x.toFixed(2)} ${cp1y.toFixed(2)}, ${cp2x.toFixed(2)} ${cp2y.toFixed(2)}, ${xs[i + 1].toFixed(2)} ${ys[i + 1].toFixed(2)}`;
-        }
-        return d;
-    }
-
-    const seriesPaths = computed(() => {
-        const map = {};
-        for (const s of CHART_SERIES) {
-            map[s.key] = buildSmoothPath(plottedPoints.value, s.key);
-        }
-        return map;
-    });
-
-    const seriesAreaPaths = computed(() => {
-        const pts = plottedPoints.value;
-        const map = {};
-        if (!pts.length) return map;
-        const baseY = PAD.top + plotHeight;
-        const lastX = pts[pts.length - 1].x.toFixed(2);
-        const firstX = pts[0].x.toFixed(2);
-        for (const s of CHART_SERIES) {
-            const line = seriesPaths.value[s.key];
-            map[s.key] = line
-                ? `${line} L ${lastX} ${baseY.toFixed(2)} L ${firstX} ${baseY.toFixed(2)} Z`
-                : '';
-        }
-        return map;
-    });
-
-    const normalAreaPath = computed(() => seriesAreaPaths.value.normal || '');
-
-    const activePoint = computed(() => {
-        if (hoveredIndex.value === null) return null;
-        return plottedPoints.value[hoveredIndex.value] || null;
-    });
-
-    const tooltipStyle = computed(() => {
-        if (!activePoint.value) return {};
-        const leftPct = (activePoint.value.x / svgWidth.value) * 100;
-        const clamped = Math.min(82, Math.max(18, leftPct));
-        return { left: `${clamped}%` };
-    });
-
-    function shouldShowXLabel(idx, total) {
-        if (total <= 12) return true;
-        if (svgWidth.value >= 720) return true;
-        if (idx === 0 || idx === total - 1) return true;
-        if (svgWidth.value >= 520) return idx % 2 === 0;
-        return idx % 5 === 0;
-    }
-
-    function getHoverHitWidth(total) {
-        if (total <= 1) return plotWidth.value;
-        return plotWidth.value / (total - 1);
-    }
-
     function toggleSeries(key) {
         const activeCount = CHART_SERIES.filter((s) => visibleSeries.value[s.key]).length;
         if (visibleSeries.value[key] && activeCount <= 1) return;
@@ -463,34 +248,14 @@ export function useInspectionTrend(props) {
     }
 
     return {
-        chartContainerRef,
         granularity,
-        granularityOptions,
         selectedYear,
         selectedMonth,
-        monthOptions,
         availableYears,
-        canGoPrevMonth,
-        canGoNextMonth,
-        prevMonth,
-        nextMonth,
         chartSeries: CHART_SERIES,
+        seriesData,
         visibleSeries,
         seriesTotals,
-        hoveredIndex,
-        PAD,
-        svgWidth,
-        svgHeight,
-        plotHeight,
-        yTicks,
-        plottedPoints,
-        seriesPaths,
-        seriesAreaPaths,
-        normalAreaPath,
-        activePoint,
-        tooltipStyle,
-        shouldShowXLabel,
-        getHoverHitWidth,
         toggleSeries,
     };
 }

@@ -3,6 +3,7 @@ import { ref, computed } from 'vue';
 import { ArrowUpRight, BarChart3, PieChart } from 'lucide-vue-next';
 import { useInspectionChart } from '../../composables/useInspectionChart';
 import { useTheme } from '../../composables/useTheme';
+import { useLocale } from '../../composables/useLocale';
 
 const props = defineProps({
     activeStationNo: {
@@ -14,6 +15,7 @@ const props = defineProps({
 const emit = defineEmits(['select-station']);
 
 const { isDark } = useTheme();
+const { t } = useLocale();
 const {
     chartMode,
     cartonStats,
@@ -56,11 +58,11 @@ const tooltipPositionStyle = computed(() => {
     >
         <div class="flex items-center justify-between gap-2">
             <div>
-                <h2 class="text-lg font-semibold leading-tight tracking-tight text-[#111827]">
-                    Grafik Inspeksi
+                <h2 class="text-base font-semibold leading-tight tracking-tight text-[#111827] sm:text-lg">
+                    {{ t('chart.title') }}
                 </h2>
                 <p class="mt-0.5 text-[11px] text-[#8C93A0]">
-                    Distribusi defect per station
+                    {{ t('chart.subtitle') }}
                 </p>
             </div>
 
@@ -75,7 +77,7 @@ const tooltipPositionStyle = computed(() => {
                     ]"
                 >
                     <BarChart3 :size="12" />
-                    <span>Defect</span>
+                    <span>{{ t('chart.modeDefect') }}</span>
                 </button>
                 <button
                     @click="setChartMode('ratio')"
@@ -87,7 +89,7 @@ const tooltipPositionStyle = computed(() => {
                     ]"
                 >
                     <PieChart :size="12" />
-                    <span>Rasio</span>
+                    <span>{{ t('chart.modeRatio') }}</span>
                 </button>
             </div>
         </div>
@@ -97,14 +99,14 @@ const tooltipPositionStyle = computed(() => {
                 <span class="text-2xl font-extrabold tracking-tight text-[#111827]">
                     {{ cartonStats.totalCartons }}
                 </span>
-                <span class="text-xs font-medium text-[#8C93A0]">kardus</span>
+                <span class="text-xs font-medium text-[#8C93A0]">{{ t('chart.cartons') }}</span>
             </div>
             <span class="h-5 w-px bg-[#ECEEF2]" />
             <div class="flex items-baseline gap-1.5">
                 <span class="text-2xl font-extrabold tracking-tight text-[#FF5A1F]">
                     {{ totalDefectCount }}
                 </span>
-                <span class="text-xs font-medium text-[#8C93A0]">temuan</span>
+                <span class="text-xs font-medium text-[#8C93A0]">{{ t('chart.findings') }}</span>
             </div>
         </div>
 
@@ -132,7 +134,7 @@ const tooltipPositionStyle = computed(() => {
                                 <div class="whitespace-nowrap leading-tight">
                                     <p class="text-xs font-extrabold text-[#111827]">
                                         {{ focusedBar.count }}
-                                        <span class="text-[10px] font-semibold text-[#8C93A0]">temuan</span>
+                                        <span class="text-[10px] font-semibold text-[#8C93A0]">{{ t('chart.findings') }}</span>
                                     </p>
                                     <p class="text-[10px] font-bold text-[#FF5A1F]">
                                         {{ focusedBar.sharePct }}% - {{ focusedBar.stationHint }}
@@ -221,7 +223,7 @@ const tooltipPositionStyle = computed(() => {
                 </div>
 
                 <div class="mt-3 flex items-center justify-between text-xs text-[#8C93A0]">
-                    <span>Defect terbanyak</span>
+                    <span>{{ t('chart.peakDefect') }}</span>
                     <span class="font-semibold text-[#111827]">{{ peakDefectLabel }}</span>
                 </div>
             </div>

@@ -60,6 +60,21 @@ html.dark {
     select {
         cursor: pointer;
     }
+
+    input:focus,
+    select:focus,
+    textarea:focus {
+        outline: none !important;
+        --tw-ring-color: rgba(255, 90, 31, 0.22);
+        --tw-ring-shadow: 0 0 0 2px rgba(255, 90, 31, 0.18);
+        box-shadow: 0 0 0 2px rgba(255, 90, 31, 0.18);
+        border-color: #FF5A1F;
+    }
+
+    input[type='range']:focus,
+    input[type='checkbox']:focus {
+        box-shadow: none;
+    }
 }
 
 .custom-scrollbar::-webkit-scrollbar {
@@ -139,10 +154,6 @@ html.dark {
 
 :where(html.dark) .bg-rose-50 {
     background-color: #2F1420;
-}
-
-:where(html.dark) .bg-purple-50 {
-    background-color: #241738;
 }
 
 :where(html.dark) .bg-slate-200 {
@@ -257,10 +268,6 @@ html.dark .focus\:bg-white:focus {
 
 :where(html.dark) .text-rose-700 {
     color: #FB7185;
-}
-
-:where(html.dark) .text-purple-700 {
-    color: #C084FC;
 }
 
 :where(html.dark) .text-red-600 {
@@ -512,4 +519,18 @@ select.no-native-arrow {
     .iv-list-leave-active {
         transition: none !important;
     }
+}
+
+@keyframes ivLoadingShimmer {
+    0% {
+        transform: translateX(-100%);
+    }
+    100% {
+        transform: translateX(100%);
+    }
+}
+
+.iv-loading-shimmer {
+    background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.75) 50%, transparent 100%);
+    animation: ivLoadingShimmer 1.2s ease-in-out infinite;
 }

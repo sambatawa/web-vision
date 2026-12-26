@@ -61,7 +61,9 @@ return [
             'engine' => null,
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 Mysql::ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
-            ]) : [],
+            ], fn ($value) => $value !== null && $value !== '') + [
+                \PDO::ATTR_EMULATE_PREPARES => false,
+            ] : [],
         ],
 
         'mariadb' => [
@@ -81,7 +83,9 @@ return [
             'engine' => null,
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 Mysql::ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
-            ]) : [],
+            ], fn ($value) => $value !== null && $value !== '') + [
+                \PDO::ATTR_EMULATE_PREPARES => false,
+            ] : [],
         ],
 
         'pgsql' => [

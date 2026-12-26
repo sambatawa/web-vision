@@ -1,61 +1,92 @@
-import { ref, computed } from 'vue';
+import { computed } from 'vue';
 import { router, usePage } from '@inertiajs/vue3';
-import { Home, History, Settings } from 'lucide-vue-next';
+import { Home, History, Settings, Users } from 'lucide-vue-next';
+import { useLocale } from './useLocale';
+import { startPageLoading } from './usePageTransition';
+import { stopRealtimeSync } from './useInspectionData';
 
-export const navItems = [
+const navDefinitions = [
     {
         id: 'home',
         component: 'Inspection/Dashboard',
         routeName: 'dashboard',
-        label: 'Dashboard',
-        subtitle: 'Packaging Checker',
+        labelKey: 'nav.home',
+        subtitleKey: 'nav.homeSubtitle',
         icon: Home,
+        adminOnly: false,
     },
     {
         id: 'history',
         component: 'Inspection/History',
         routeName: 'history',
-        label: 'Riwayat',
-        subtitle: 'Inspection Log',
+        labelKey: 'nav.history',
+        subtitleKey: 'nav.historySubtitle',
         icon: History,
+        adminOnly: false,
+    },
+    {
+        id: 'users',
+        component: 'Inspection/Users',
+        routeName: 'users.index',
+        labelKey: 'nav.users',
+        subtitleKey: 'nav.usersSubtitle',
+        icon: Users,
+        adminOnly: true,
     },
     {
         id: 'settings',
         component: 'Inspection/Settings',
         routeName: 'settings',
-        label: 'Pengaturan',
-        subtitle: 'Setting and Notification',
+        labelKey: 'nav.settings',
+        subtitleKey: 'nav.settingsSubtitle',
         icon: Settings,
+        adminOnly: false,
     },
 ];
 
-const logoutNotice = ref('');
-
 export function useNavigation() {
     const page = usePage();
+    const { t } = useLocale();
+
+    const isAdmin = computed(() => Boolean(page.props.auth?.user?.is_admin));
+
+    const allNavItems = computed(() =>
+        navDefinitions.map((item) => ({
+            ...item,
+            label: t(item.labelKey),
+            subtitle: t(item.subtitleKey),
+        })),
+    );
+
+    const navItems = computed(() =>
+        allNavItems.value.filter((item) => !item.adminOnly || isAdmin.value),
+    );
 
     const activeNav = computed(() => {
-        const match = navItems.find((item) => item.component === page.component);
+        const match = allNavItems.value.find((item) => item.component === page.component);
         return match ? match.id : 'home';
     });
 
     const currentNavMeta = computed(() => {
-        return navItems.find((item) => item.id === activeNav.value) || navItems[0];
+        return allNavItems.value.find((item) => item.id === activeNav.value) || allNavItems.value[0];
     });
 
     function navigateTo(navId) {
-        const target = navItems.find((item) => item.id === navId);
+        const target = navItems.value.find((item) => item.id === navId);
         if (!target) return;
         if (target.id === activeNav.value) return;
+
+        const fallbackMap = {
+            dashboard: '/dashboard',
+            history: '/riwayat',
+            'users.index': '/pengguna',
+            settings: '/pengaturan',
+        };
 
         const targetUrl =
             typeof window !== 'undefined' && typeof window.route === 'function'
                 ? window.route(target.routeName)
-                : target.routeName === 'dashboard'
-                  ? '/dashboard'
-                  : target.routeName === 'history'
-                    ? '/riwayat'
-                    : '/pengaturan';
+                : fallbackMap[target.routeName] || '/dashboard';
 
         router.visit(targetUrl, {
             preserveScroll: false,
@@ -64,26 +95,20 @@ export function useNavigation() {
     }
 
     function handleLogout() {
-        if (page.props.auth?.user) {
-            const logoutUrl =
-                typeof window !== 'undefined' && typeof window.route === 'function'
-                    ? window.route('logout')
-                    : '/logout';
-            router.post(logoutUrl);
-            return;
-        }
-
-        logoutNotice.value = 'Sesi operator masih aktif (mode lokal).';
-        setTimeout(() => {
-            logoutNotice.value = '';
-        }, 3000);
+        const logoutUrl =
+            typeof window !== 'undefined' && typeof window.route === 'function'
+                ? window.route('logout')
+                : '/logout';
+        stopRealtimeSync({ resetState: true });
+        startPageLoading();
+        setTimeout(() => router.post(logoutUrl), 650);
     }
 
     return {
+        isAdmin,
         activeNav,
         navItems,
         currentNavMeta,
-        logoutNotice,
         navigateTo,
         handleLogout,
     };

@@ -3,10 +3,12 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\UpdateInspectionSettingsRequest;
 use App\Services\InspectionService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Throwable;
 
 class InspectionApiController extends Controller
@@ -22,12 +24,11 @@ class InspectionApiController extends Controller
 
             return response()->json([
                 'ok' => true,
-                'database' => config('database.connections.mysql.database'),
             ]);
         } catch (Throwable $e) {
             return response()->json([
                 'ok' => false,
-                'error' => $e->getMessage(),
+                'error' => config('app.debug') ? $e->getMessage() : 'Database unavailable',
             ], 500);
         }
     }
@@ -39,7 +40,7 @@ class InspectionApiController extends Controller
             ->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
     }
 
-    public function simulate(Request $request): JsonResponse
+    public function store(Request $request): JsonResponse
     {
         $payload = $request->all();
         $result = $this->inspectionService->recordInspection(count($payload) > 0 ? $payload : null);
@@ -47,24 +48,32 @@ class InspectionApiController extends Controller
         return response()->json($result, 201);
     }
 
-    public function updateSettings(Request $request): JsonResponse
+    public function simulate(Request $request): JsonResponse
     {
-        $validated = $request->validate([
-            'operatorName' => ['required', 'string', 'max:100'],
-            'operatorRole' => ['required', 'string', 'max:100'],
-            'activeShift' => ['required', 'string', 'max:60'],
-            'notifyOnFail' => ['required', 'boolean'],
-            'notifySound' => ['required', 'boolean'],
-            'notifyStorageLow' => ['required', 'boolean'],
-            'storageWarnThreshold' => ['required', 'integer', 'min:50', 'max:99'],
-            'storageTotalGb' => ['required', 'numeric', 'min:1'],
-            'storageUsedGb' => ['required', 'numeric', 'min:0'],
-        ]);
+        if (app()->isProduction()) {
+            return response()->json([
+                'message' => 'Endpoint simulasi dinonaktifkan di environment produksi.',
+            ], 403);
+        }
+
+        return $this->store($request);
+    }
+
+    public function updateSettings(UpdateInspectionSettingsRequest $request): JsonResponse
+    {
+        $user = $request->user();
 
         $settingLogs = $this->inspectionService->updateSettings(
-            $validated,
-            $request->user()?->name
+            $request->validated(),
+            $user?->name,
+            $user?->position
         );
+
+        Log::channel('security')->info('settings.updated', [
+            'actor_id' => $user?->id,
+            'actor_nik' => $user?->nik,
+            'ip' => $request->ip(),
+        ]);
 
         return response()->json([
             'ok' => true,

@@ -97,10 +97,44 @@ class InspectionService
             ]
             : null;
 
+        $latestStationPasses = collect([1, 2, 3, 4])
+            ->map(function (int $stationNo) {
+                $st = InspectionStation::query()
+                    ->where('station_no', $stationNo)
+                    ->orderByDesc('captured_at')
+                    ->orderByDesc('id')
+                    ->first();
+
+                if (! $st) {
+                    return null;
+                }
+
+                $capturedAt = $st->captured_at ? Carbon::parse($st->captured_at) : null;
+                $topDefect = InspectionDefect::query()
+                    ->where('carton_id', $st->carton_id)
+                    ->where('station_no', $stationNo)
+                    ->orderByDesc('confidence')
+                    ->first();
+
+                return [
+                    'station_no' => $stationNo,
+                    'station_name' => $st->station_name ?: "Station {$stationNo}",
+                    'carton_id' => $st->carton_id,
+                    'status' => $st->status ?: 'PASS',
+                    'confidence' => $topDefect ? round((float) $topDefect->confidence * 100) : null,
+                    'captured_at' => $capturedAt?->toIso8601String(),
+                    'timestamp' => $capturedAt ? $capturedAt->format('H:i:s') : '-',
+                ];
+            })
+            ->filter()
+            ->values()
+            ->all();
+
         return [
             'passCartonCount' => (int) ($counter?->pass_carton_count ?? 0),
             'dailyPassStats' => $dailyStats,
             'failCartons' => $failCartons,
+            'latestStationPasses' => $latestStationPasses,
             'settings' => $settings,
             'settingLogs' => $this->getSettingLogs(),
         ];
@@ -307,7 +341,7 @@ class InspectionService
         });
     }
 
-    public function updateSettings(array $data, ?string $authUserName = null): array
+    public function updateSettings(array $data, ?string $authUserName = null, ?string $authUserRole = null): array
     {
         $previous = InspectionSetting::query()->find(1);
 
@@ -403,8 +437,8 @@ class InspectionService
                 ? 'Notifikasi'
                 : ($hasNotifChange ? 'Notifikasi Kardus' : 'Notifikasi Penyimpanan');
 
-            $actorName = trim((string) ($authUserName ?: $nextValues['operator_name'] ?: 'Operator'));
-            $actorRole = trim((string) ($nextValues['operator_role'] ?: 'Carton Vision Line'));
+            $actorName = trim((string) ($authUserName ?: $nextValues['operator_name'] ?: 'Admin'));
+            $actorRole = trim((string) ($authUserRole ?: $nextValues['operator_role'] ?: 'Admin'));
             $tz = config('app.timezone', 'Asia/Jakarta');
 
             InspectionSettingLog::query()->create([
@@ -493,7 +527,7 @@ class InspectionService
             'station_3' => $carton->station_3,
             'station_4' => $carton->station_4,
             'timestamp' => $inspectedAt->format('H:i:s'),
-            'date_label' => $inspectedAt->format('F j, Y'),
+            'date_label' => $inspectedAt->format('j F Y'),
             'inspected_at' => $inspectedAt->toIso8601String(),
             'stations' => $stations,
             'defects' => $defects,

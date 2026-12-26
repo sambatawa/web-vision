@@ -39,6 +39,22 @@ const props = defineProps({
 const gradientId = `spark-grad-${useId()}`;
 
 const palette = computed(() => {
+    if (props.tone === 'gray') {
+        return {
+            stroke: '#64748B',
+            top: '#475569',
+            mid: '#CBD5E1',
+            bottom: '#CBD5E1',
+        };
+    }
+    if (props.tone === 'amber') {
+        return {
+            stroke: '#F59E0B',
+            top: '#D97706',
+            mid: '#FCD34D',
+            bottom: '#FCD34D',
+        };
+    }
     if (props.tone === 'red') {
         return {
             stroke: '#EC6A79',
@@ -64,6 +80,12 @@ const palette = computed(() => {
 });
 
 const cardToneClass = computed(() => {
+    if (props.tone === 'gray') {
+        return 'border-[#E6E8EC] bg-gradient-to-br from-[#FFFFFF] via-[#FAFAFB] to-[#F3F4F6] dark:border-[#2A3244] dark:from-[#161A22] dark:via-[#181C25] dark:to-[#1E2430]';
+    }
+    if (props.tone === 'amber') {
+        return 'border-[#FDE8C8] bg-gradient-to-br from-[#FFFFFF] via-[#FFFDFB] to-[#FFF7E8] dark:border-[#362814] dark:from-[#161A22] dark:via-[#181B23] dark:to-[#241D12]';
+    }
     if (props.tone === 'red') {
         return 'border-[#F8E2E5] bg-gradient-to-br from-[#FFFFFF] via-[#FFFDFD] to-[#FFF2F4] dark:border-[#342026] dark:from-[#161A22] dark:via-[#181B23] dark:to-[#24161B]';
     }
@@ -74,8 +96,10 @@ const cardToneClass = computed(() => {
 });
 
 const fallbackWaves = {
+    gray: [18, 28, 16, 66, 32, 58, 24, 96, 20],
     green: [18, 28, 16, 66, 32, 58, 24, 96, 20],
     emerald: [22, 82, 34, 94, 48, 66, 44, 96, 30],
+    amber: [32, 64, 42, 78, 52, 70, 46],
     red: [72, 46, 96, 56, 36, 62, 26],
 };
 
@@ -147,13 +171,13 @@ const chartPaths = computed(() => {
         <div class="flex min-w-0 flex-col justify-between self-stretch py-0.5">
             <p
                 :class="[
-                    'truncate font-medium text-[#9CA3AF]',
-                    compact ? 'text-[10.5px] sm:text-[11px]' : 'text-xs',
+                    'truncate font-bold text-[#4B5563]',
+                    compact ? 'text-[11px] sm:text-xs' : 'text-xs',
                 ]"
             >
                 {{ label }}
             </p>
-            <div class="mt-1.5 flex flex-wrap items-baseline gap-1.5 sm:mt-2">
+            <div class="mt-1.5 flex flex-wrap items-baseline gap-2 sm:mt-2">
                 <span
                     :class="[
                         'font-bold leading-none tracking-tight text-[#111827]',
@@ -161,6 +185,15 @@ const chartPaths = computed(() => {
                     ]"
                 >
                     {{ value }}
+                    <span
+                        v-if="unit"
+                        :class="[
+                            'font-semibold tracking-normal text-[#8C93A0]',
+                            compact ? 'text-[10px]' : 'text-xs',
+                        ]"
+                    >
+                        {{ unit }}
+                    </span>
                 </span>
                 <span
                     v-if="delta"
@@ -169,19 +202,14 @@ const chartPaths = computed(() => {
                         compact ? 'px-1.5 py-0.5 text-[9.5px] sm:text-[10px]' : 'px-2 py-1 text-[11px]',
                         (deltaTone || tone) === 'red'
                             ? 'bg-rose-50 text-[#E85D70]'
-                            : 'bg-emerald-50 text-[#24B44B]',
+                            : (deltaTone || tone) === 'amber'
+                              ? 'bg-amber-50 text-amber-700'
+                              : (deltaTone || tone) === 'gray'
+                                ? 'bg-[#F5F6F8] text-[#4B5563]'
+                                : 'bg-emerald-50 text-[#24B44B]',
                     ]"
                 >
                     {{ delta }}
-                </span>
-                <span
-                    v-if="unit"
-                    :class="[
-                        'font-medium text-[#9CA3AF]',
-                        compact ? 'text-[10px]' : 'text-xs',
-                    ]"
-                >
-                    {{ unit }}
                 </span>
             </div>
         </div>
